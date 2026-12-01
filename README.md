@@ -102,15 +102,16 @@ uv pip install --python .venv -r requirements.txt
 
 # 4. отчёт и презентация (PDF, русский; typst)
 .venv/bin/python make_figs.py && .venv/bin/python make_report.py   # -> report.pdf
-.venv/bin/python make_slides.py && typst compile slides.typ slides.pdf  # -> slides.pdf
+.venv/bin/python make_scheme.py && .venv/bin/python make_slides.py \
+  && typst compile slides.typ slides.pdf                             # -> slides.pdf
 ```
 
-Итоговая конфигурация онлайн-кодека: `arch=lstm, n_streams=80, seq_len=32,
+Итоговая конфигурация онлайн-кодека: `arch=lstm, n_streams=128, seq_len=16,
 hidden=768, emb=150, optimizer=muon, muon_lr_scale=4.0, sched=cosine,
-freq_scale=16000000`.
+mix_mode=bayes (switch_alpha 0.2 -> 0.02, count_prior 0), fast_mix=true`.
 
 Деливераблы:
 
 - `report.pdf` — отчёт на русском (`make_report.py` → typst).
-- `slides.pdf` — презентация, 13 слайдов 16:9 (`make_slides.py` → typst).
+- `slides.pdf` — презентация, 7 слайдов 16:9 (`make_scheme.py` + `make_slides.py` → typst).
 - `notebook.py` — marimo-ноутбук анализа (формулы, абляции, графики).
