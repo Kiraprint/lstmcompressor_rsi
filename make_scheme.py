@@ -85,7 +85,101 @@ fig.savefig(OUT / "pipeline.png")
 plt.close(fig)
 
 # ---------------------------------------------------------------- switching ---
-data = json.loads(Path("/tmp/wlog.json").read_text())
+def measure_weights() -> dict:
+    """Re-record the expert weights with one real encode pass (no coder)."""
+    import math
+    import sys
+
+    import torch
+
+    sys.path.insert(0, str(Path(__file__).parent))
+    from codec import nn as nnm
+    from codec.config import Config
+    from codec.core import FastExperts, _lr
+    from codec.optim import build_optimizer
+
+    cfg = Config.load(Path(__file__).parent / "config.json")
+    raw = (Path(__file__).parent / "data" / "enwik5").read_bytes()
+    length = len(raw)
+    alphabet = sorted(set(raw))
+    V = len(alphabet)
+    lut = np.zeros(256, dtype=np.int64)
+    for i, b in enumerate(alphabet):
+        lut[b] = i
+
+    n = min(cfg.n_streams, length)
+    slice_len = math.ceil(length / n)
+    steps, T = slice_len, cfg.seq_len
+    dev = torch.device(cfg.device)
+    torch.manual_seed(cfg.seed)
+    np.random.seed(cfg.seed)
+    model = nnm.build(cfg.arch, V, cfg).to(dev)
+    muon = [p for nm, p in model.named_parameters()
+            if nm in ("rnn.weight_ih_l0", "rnn.weight_hh_l0")]
+    opt = build_optimizer(cfg, model, muon)
+    exp = FastExperts(cfg, V, n)
+
+    state = model.init_state(n, dev)
+    cursors = [i * slice_len for i in range(n)]
+    hists = [bytearray() for _ in range(n)]
+    first = np.zeros(n, dtype=np.int64)
+    for i in range(n):
+        if cursors[i] < length:
+            first[i] = lut[raw[cursors[i]]]
+            cursors[i] += 1
+        hists[i].append(first[i])
+    seq = torch.tensor(first, dtype=torch.long, device=dev).view(n, 1).repeat(1, T)
+
+    wl, bpb, bits, coded = [], [], 0.0, 0
+    for step in range(steps):
+        opt.zero_grad(set_to_none=True)
+        for g in opt.param_groups:
+            g["lr"] = _lr(cfg, step, steps)
+        logits, new_state = model(seq, state)
+        logp_t = torch.log_softmax(logits, dim=1)
+        logp_nn = logp_t.detach().cpu().numpy()
+        old_h = [bytes(h) for h in hists]
+        old_l = [len(h) for h in hists]
+        exp.set_alpha(step, steps)
+        p = exp.bayes_probs(logp_nn, old_h, old_l)
+        syms = np.zeros(n, dtype=np.int64)
+        masks = np.zeros(n, dtype=np.float64)
+        for i in range(n):
+            if cursors[i] < length:
+                k = lut[raw[cursors[i]]]
+                masks[i] = 1.0
+                cursors[i] += 1
+                bits += -math.log2(max(p[i][k], 1e-300))
+                coded += 1
+            else:
+                k = 0
+            syms[i] = k
+            hists[i].append(k)
+        exp.bayes_update(syms)
+        exp.update(old_h, syms, old_l)
+        sym_t = torch.tensor(syms, dtype=torch.long, device=dev)
+        m = torch.tensor(masks, dtype=torch.float32, device=dev)
+        sel = logp_t.gather(1, sym_t.view(-1, 1)).view(-1)
+        if m.sum() > 0:
+            loss = -(sel * m).sum()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.clip)
+            opt.step()
+        seq = torch.cat([seq[:, 1:], sym_t.view(n, 1)], dim=1).detach()
+        state = model.detach(new_state)
+        if step % 16 == 0:
+            wl.append([round(float(x), 5) for x in exp.w.mean(axis=0)])
+            bpb.append(round(bits / max(1, coded), 5))
+    return {"w": wl, "bpb": bpb, "step": 16}
+
+
+_CACHE = Path("/tmp/wlog.json")
+if _CACHE.exists():
+    data = json.loads(_CACHE.read_text())
+else:
+    print("recording expert weights (one encode pass)…")
+    data = measure_weights()
+    _CACHE.write_text(json.dumps(data))
 W = np.array(data["w"])
 bpb = np.array(data["bpb"])
 step = data["step"]
