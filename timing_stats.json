@@ -45,27 +45,27 @@
     "baseline_median_s": 18.1,
     "budget_50pct_s": 27.15,
     "note": "Прогоны чередуются (baseline, LSTM, повтор), поэтому дрейф хоста влияет на оба кодека одинаково; paired_time_ratio — отношение времени кодека к бейзлайну в том же повторе.",
-    "verdict": "within budget: paired ratio 1.352 <= 1.5"
+    "verdict": "within budget: median paired ratio 1.348 <= 1.5"
   },
   "H_LSTM_Muon_bayes_FINAL": {
     "reps_total_s": [
-      28.7,
+      24.72,
       26.72,
-      26.62
+      28.63
     ],
     "median_total_s": 26.72,
-    "min_total_s": 26.62,
-    "max_total_s": 28.7,
-    "spread_pct": 7.8,
+    "min_total_s": 24.72,
+    "max_total_s": 28.63,
+    "spread_pct": 15.8,
     "paired_time_ratio": [
-      1.521,
-      1.352,
-      1.334
+      1.3,
+      1.35,
+      1.52
     ],
-    "median_paired_ratio": 1.352,
+    "median_paired_ratio": 1.348,
     "bytes": 29879,
     "ok": true,
-    "median_enc_s": 14.84,
-    "median_dec_s": 13.95
+    "median_enc_s": 14.8,
+    "median_dec_s": 11.9
   }
 }

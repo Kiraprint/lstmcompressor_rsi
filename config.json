@@ -1,7 +1,7 @@
 {
   "arch": "lstm",
   "n_streams": 128,
-  "seq_len": 20,
+  "seq_len": 16,
   "hidden": 768,
   "emb": 150,
   "layers": 1,

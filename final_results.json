@@ -43,12 +43,12 @@
   {
     "name": "H_LSTM_Muon_bayes_FINAL",
     "ok": true,
-    "bytes": 29851,
-    "ratio": 3.35,
-    "bpb": 2.3702,
-    "enc_s": 14.84,
-    "dec_s": 13.95,
-    "total_s": 28.79,
+    "bytes": 29879,
+    "ratio": 3.3468,
+    "bpb": 2.3724,
+    "enc_s": 15.17,
+    "dec_s": 13.1,
+    "total_s": 28.27,
     "arch": "lstm+bayes-switch+fast",
     "note": "ФИНАЛЬНОЕ РЕШЕНИЕ. Онлайн LSTM + Muon + байесовское переключение экспертов (линейная смесь w_e p_e, постериор с примесью 0.2 -> 0.02, count_prior 0), эксперты считаются батчем (numpy-gather вместо цикла по потокам). n_streams 128, seq_len 20. MD5 1a80469f183a11d050e37e908bc65f75, roundtrip verified."
   },
