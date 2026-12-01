@@ -53,10 +53,11 @@ class OrderModel:
             out.fill(-self.logv)
             return
         tot = self.totals[ctx]
-        base = self.prior / (tot + self.prior * self.vocab)
-        out.fill(math.log(base))
+        den = tot + self.prior * self.vocab
+        base = self.prior / den
+        out.fill(math.log(base) if base > 0.0 else -math.inf)
         for s, v in c.items():
-            out[s] = math.log((v + self.prior) / (tot + self.prior * self.vocab))
+            out[s] = math.log((v + self.prior) / den)
 
     def update(self, hist: bytes, sym: int) -> None:
         ctx = hist[-self.k:] if self.k else b""

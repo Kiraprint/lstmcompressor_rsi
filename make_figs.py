@@ -35,13 +35,16 @@ SHORT = {
     "B_LSTM_Adam_n48_s32": "B  Adam n48 s32",
     "C_LSTM_Muon_n128_s32": "C  Muon n128 s32",
     "D_LSTM_Muon_n48_s32": "D  Muon n48 s32",
-    "E_LSTM_Muon_n80_s32_cosine_FINAL": "E  Muon n80 s32 cos",
+    "H_LSTM_Muon_bayes_FINAL": "H  Muon+байес (итог)",
+    "E_LSTM_Muon_n80_s32_cosine_geom": "E  Muon n80 геом.смесь",
     "F_GDN_Muon_n48_s32": "F  GDN-2 n48 s32",
 }
 STYLE = {"baseline": ("crimson", "*"), "adam": ("#3b6fb6", "o"),
-         "muon": ("#1f9d8f", "o"), "gdn": ("#8e44ad", "s")}
+         "muon": ("#1f9d8f", "o"), "gdn": ("#8e44ad", "s"),
+         "bayes": ("#c0392b", "D")}
 FAM_LABEL = {"baseline": "базовый (эталон)", "adam": "LSTM + Adam",
-             "muon": "LSTM + Muon", "gdn": "GDN-2 (лин. внимание)"}
+             "muon": "LSTM + Muon", "gdn": "GDN-2 (лин. внимание)",
+             "bayes": "LSTM + Muon + байес. переключение (итог)"}
 
 
 def family(r):
@@ -50,6 +53,8 @@ def family(r):
         return "baseline"
     if "GDN" in n:
         return "gdn"
+    if "bayes" in n.lower():
+        return "bayes"
     return "adam" if "Adam" in n else "muon"
 
 

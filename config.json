@@ -7,7 +7,7 @@
   "layers": 1,
   "device": "cuda",
   "freq_scale": 16000000,
-  "mixer": false,
+  "mixer": true,
   "optimizer": "muon",
   "muon_lr_scale": 4.0,
   "sched": "cosine",
@@ -18,5 +18,10 @@
   "beta2": 0.9999,
   "eps": 1e-05,
   "clip": 3.0,
-  "weight_decay": 0.0
+  "weight_decay": 0.0,
+  "mix_mode": "bayes",
+  "count_prior": 0.0,
+  "switch_alpha": 0.2,
+  "switch_alpha_end": 0.02,
+  "bayes_init_nn": 0.9
 }

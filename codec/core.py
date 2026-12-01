@@ -91,6 +91,21 @@ class Experts:
         self.mixer = Mixer(self.E, n_ctx=64, lr=cfg.mix_lr, init=init)
         self.V = vocab
         self.L = np.zeros((n_streams, self.E, vocab))
+        # ---- Bayesian switching state: per-stream weight on each expert ----
+        self.mode = cfg.mix_mode
+        self.alpha = float(cfg.switch_alpha)
+        self.alpha_start = float(cfg.switch_alpha)
+        self.alpha_end = float(cfg.switch_alpha_end)
+        self.w = np.full((n_streams, self.E), (1.0 - cfg.bayes_init_nn) / (self.E - 1))
+        self.w[:, 0] = cfg.bayes_init_nn
+        self.pk = np.zeros((n_streams, self.E, vocab))
+
+    def set_alpha(self, step: int, total: int) -> None:
+        """Optional cooling of the fixed-share rate (identical in both passes)."""
+        if self.alpha_end < 0.0:
+            return
+        t = min(max(0, step), max(1, total)) / max(1, total)
+        self.alpha = self.alpha_start + (self.alpha_end - self.alpha_start) * t
 
     def logp(self, hists: Sequence[bytes], poss: Sequence[int]) -> np.ndarray:
         L = self.L
@@ -107,6 +122,34 @@ class Experts:
             for m in self.orders:
                 m.update(h, syms[i])
             self.match[i].update(h, syms[i], poss[i])
+
+    def bayes_probs(self) -> np.ndarray:
+        """Linear (switching) mixture: p = sum_e w[i,e] * exp(L[i,e]).
+
+        Zero-probability expert rows are fine: the neural row is always strictly
+        positive (softmax), so the mixture is a proper distribution.  Every step is
+        plain float64 arithmetic, hence identical in both passes.
+        """
+        np.exp(self.L, out=self.pk)                      # exact zeros where L = -inf
+        tot = self.pk.sum(axis=2, keepdims=True)
+        np.divide(self.pk, tot, out=self.pk, where=tot > 0)
+        p = np.einsum("be,bev->bv", self.w, self.pk)
+        p /= p.sum(axis=1, keepdims=True)
+        return p
+
+    def bayes_update(self, syms: Sequence[int]) -> None:
+        """Fixed-share Bayesian posterior update after the symbol is known."""
+        b = np.arange(len(syms))
+        like = self.pk[b, :, syms]                      # [B,E]  p_e(s)
+        post = self.w * like
+        tot = post.sum(axis=1, keepdims=True)
+        # p(s) = sum_e w_e p_e(s) == tot; fall back to uniform if all vanish
+        bad = (tot <= 0.0).ravel()
+        if bad.any():
+            post[bad] = 1.0
+            tot = post.sum(axis=1, keepdims=True)
+        self.w = (1.0 - self.alpha) * (post / tot) + self.alpha / self.E
+        self.w /= self.w.sum(axis=1, keepdims=True)
 
 
 def _lr(cfg: Config, step: int, total: int) -> float:
@@ -197,12 +240,17 @@ def run(data, cfg: Config, compress: bool, alphabet: Optional[Sequence[int]] = N
         if cfg.mixer:
             L = experts.logp([bytes(h) for h in hists], [len(h) for h in hists])
             L[:, 0] = logp_nn
-            ctx = np.full(n, min(step, 63), dtype=np.int64)
-            a = experts.mixer.weights(ctx)
-            logp = np.einsum("be,bev->bv", a, L)
-            logp -= logp.max(axis=1, keepdims=True)
-            p = np.exp(logp)
-            p /= p.sum(axis=1, keepdims=True)
+            if experts.mode == "bayes":
+                # linear (switching) mixture of expert distributions
+                experts.set_alpha(step, steps)
+                p = experts.bayes_probs()
+            else:
+                ctx = np.full(n, min(step, 63), dtype=np.int64)
+                a = experts.mixer.weights(ctx)
+                logp = np.einsum("be,bev->bv", a, L)
+                logp -= logp.max(axis=1, keepdims=True)
+                p = np.exp(logp)
+                p /= p.sum(axis=1, keepdims=True)
         else:
             p = np.exp(logp_nn)
 
@@ -232,7 +280,10 @@ def run(data, cfg: Config, compress: bool, alphabet: Optional[Sequence[int]] = N
 
         if cfg.mixer:
             experts.update(old_h, syms, old_l)
-            experts.mixer.update(ctx, L, a, p, syms)
+            if experts.mode == "bayes":
+                experts.bayes_update(syms)
+            else:
+                experts.mixer.update(ctx, L, a, p, syms)
 
         if os.environ.get("CODEC_DEBUG") and masks.sum():
             _DBG[0] += -math.log2(max(float(np.prod(p[np.arange(n), syms][masks > 0])), 1e-300))

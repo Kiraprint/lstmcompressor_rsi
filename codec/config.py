@@ -46,7 +46,11 @@ class Config:
 
     # ---- statistical context mixing -------------------------------------
     mixer: bool = True
+    mix_mode: str = "geom"       # geom (softmax weights on log-probs) | bayes (switching)
     orders: Tuple[int, ...] = (1, 2, 3, 4, 6)
+    switch_alpha: float = 0.02   # fixed-share rate per step in bayes mode
+    switch_alpha_end: float = -1.0  # if >= 0, linear cool from switch_alpha to this
+    bayes_init_nn: float = 0.9   # initial weight on the neural expert in bayes mode
     mix_lr: float = 0.02
     mix_init: float = 4.0        # initial log-weight in favour of the neural expert
     mix_decay: float = 1.0        # count decay per update (1.0 = none)
