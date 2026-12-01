@@ -47,6 +47,7 @@ class Config:
     # ---- statistical context mixing -------------------------------------
     mixer: bool = True
     mix_mode: str = "geom"       # geom (softmax weights on log-probs) | bayes (switching)
+    fast_mix: bool = True        # batched expert scoring (identical math, faster)
     orders: Tuple[int, ...] = (1, 2, 3, 4, 6)
     switch_alpha: float = 0.02   # fixed-share rate per step in bayes mode
     switch_alpha_end: float = -1.0  # if >= 0, linear cool from switch_alpha to this

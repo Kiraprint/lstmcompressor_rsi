@@ -148,3 +148,57 @@ class Mixer:
         g = a * (lsym - ep)                         # [B,E]  d(-log p)/du
         np.add.at(self.u, ctx, self.lr * g)
         np.clip(self.u, -12.0, 12.0, out=self.u)
+
+
+class Table:
+    """Order-k counter as a growable matrix: one row per context, counts as float64.
+
+    Batch scoring is a single fancy-index gather, so a step costs a few numpy calls
+    instead of one Python call per (stream, model).
+    """
+
+    __slots__ = ("k", "V", "rows", "totals", "index", "n")
+
+    def __init__(self, k: int, vocab: int):
+        self.k = k
+        self.V = vocab
+        self.rows = np.zeros((256, vocab))
+        self.totals = np.zeros(256)
+        self.n = 0
+        self.index: Dict[bytes, int] = {}
+
+    def _find(self, hists) -> np.ndarray:
+        """Context row per stream; unseen contexts get -1."""
+        idx = self.index
+        k = self.k
+        out = np.full(len(hists), -1, dtype=np.int64)
+        for i, h in enumerate(hists):
+            out[i] = idx.get(h[-k:] if k else b"", -1)
+        return out
+
+    def probs(self, hists) -> tuple:
+        """(ids, P) where P[i] is the MLE row or all zeros when unseen."""
+        ids = self._find(hists)
+        seen = ids >= 0
+        P = np.zeros((len(hists), self.V))
+        if seen.any():
+            s = ids[seen]
+            tot = self.totals[s][:, None]
+            P[seen] = self.rows[s] / np.where(tot > 0, tot, 1.0)
+        return ids, P
+
+    def update(self, hists, syms) -> None:
+        k = self.k
+        idx = self.index
+        for i, h in enumerate(hists):
+            key = h[-k:] if k else b""
+            j = idx.get(key)
+            if j is None:
+                if self.n == self.rows.shape[0]:
+                    self.rows = np.concatenate([self.rows, np.zeros_like(self.rows)])
+                    self.totals = np.concatenate([self.totals, np.zeros_like(self.totals)])
+                j = self.n
+                self.n += 1
+                idx[key] = j
+            self.rows[j, syms[i]] += 1.0
+            self.totals[j] += 1.0

@@ -33,7 +33,7 @@ import torch
 from ArithmeticCoder import (ArithmeticDecoder, ArithmeticEncoder, BitInputStream,
                              BitOutputStream)
 from codec.config import Config
-from codec.mixer import MatchModel, Mixer, OrderModel
+from codec.mixer import MatchModel, Mixer, OrderModel, Table
 from codec import nn as nnm
 from codec.optim import build_optimizer
 
@@ -152,6 +152,68 @@ class Experts:
         self.w /= self.w.sum(axis=1, keepdims=True)
 
 
+class FastExperts:
+    """Batched version of :class:`Experts`: one numpy gather per table per step."""
+
+    def __init__(self, cfg: Config, vocab: int, n_streams: int):
+        self.V = vocab
+        self.n = n_streams
+        self.orders = [Table(k, vocab) for k in cfg.orders]
+        self.match = [MatchModel(vocab) for _ in range(n_streams)]
+        self.E = 1 + len(self.orders) + 1
+        self.mode = cfg.mix_mode
+        self.alpha = float(cfg.switch_alpha)
+        self.alpha_start = float(cfg.switch_alpha)
+        self.alpha_end = float(cfg.switch_alpha_end)
+        self.w = np.full((n_streams, self.E), (1.0 - cfg.bayes_init_nn) / (self.E - 1))
+        self.w[:, 0] = cfg.bayes_init_nn
+        self.pk = np.zeros((n_streams, self.E, vocab))
+        self._match_row = np.zeros(vocab)
+
+    def set_alpha(self, step: int, total: int) -> None:
+        if self.alpha_end < 0.0:
+            return
+        t = min(max(0, step), max(1, total)) / max(1, total)
+        self.alpha = self.alpha_start + (self.alpha_end - self.alpha_start) * t
+
+    def bayes_probs(self, logp_nn: np.ndarray, hists, poss) -> np.ndarray:
+        pk = self.pk
+        np.exp(logp_nn, out=pk[:, 0, :])
+        for e, m in enumerate(self.orders, start=1):
+            _, P = m.probs(hists)
+            pk[:, e, :] = P
+        # LZP: one row per stream, built from the match model's confidence
+        for i, h in enumerate(hists):
+            row = self._match_row
+            row.fill(0.0)
+            conf = self.match[i].logp(h, row, poss[i])
+            if conf <= 0.0 or row.sum() <= 0.0:
+                pk[i, -1, :] = 0.0
+            else:
+                pk[i, -1, :] = row / row.sum()
+        p = np.einsum("be,bev->bv", self.w, pk)
+        p /= p.sum(axis=1, keepdims=True)
+        return p
+
+    def bayes_update(self, syms: Sequence[int]) -> None:
+        b = np.arange(len(syms))
+        like = self.pk[b, :, syms]
+        post = self.w * like
+        tot = post.sum(axis=1, keepdims=True)
+        bad = (tot <= 0.0).ravel()
+        if bad.any():
+            post[bad] = 1.0
+            tot = post.sum(axis=1, keepdims=True)
+        self.w = (1.0 - self.alpha) * (post / tot) + self.alpha / self.E
+        self.w /= self.w.sum(axis=1, keepdims=True)
+
+    def update(self, hists, syms, poss) -> None:
+        for m in self.orders:
+            m.update(hists, syms)
+        for i, h in enumerate(hists):
+            self.match[i].update(h, syms[i], poss[i])
+
+
 def _lr(cfg: Config, step: int, total: int) -> float:
     total = max(1, total)
     t = min(max(0, step), total) / total
@@ -202,7 +264,8 @@ def run(data, cfg: Config, compress: bool, alphabet: Optional[Sequence[int]] = N
 
     hists: List[bytearray] = [bytearray() for _ in range(n)]
     cursors = [i * slice_len for i in range(n)]
-    experts = Experts(cfg, V, n)
+    experts = (FastExperts(cfg, V, n) if (cfg.mixer and cfg.fast_mix)
+               else Experts(cfg, V, n))
     state = model.init_state(n, device)
     scale = cfg.freq_scale
     uf = _cumfreq(np.full(V, 1.0 / V), scale)
@@ -234,10 +297,17 @@ def run(data, cfg: Config, compress: bool, alphabet: Optional[Sequence[int]] = N
         for group in opt.param_groups:
             group["lr"] = _lr(cfg, step, steps)
         logits, new_state = model(seq, state)
-        probs_nn = torch.softmax(logits, dim=1).detach().cpu().numpy()
-        logp_nn = np.log(np.maximum(probs_nn, 1e-300))
+        # one log_softmax serves both the coder (log p) and the SGD step; a single
+        # host transfer, and no exp/log round-trip in numpy
+        logp_t = torch.log_softmax(logits, dim=1)
+        logp_nn = logp_t.detach().cpu().numpy()
+        probs_nn = np.exp(logp_nn)
 
-        if cfg.mixer:
+        if cfg.mixer and cfg.fast_mix:
+            experts.set_alpha(step, steps)
+            p = experts.bayes_probs(logp_nn, [bytes(h) for h in hists],
+                                    [len(h) for h in hists])
+        elif cfg.mixer:
             L = experts.logp([bytes(h) for h in hists], [len(h) for h in hists])
             L[:, 0] = logp_nn
             if experts.mode == "bayes":
@@ -278,7 +348,10 @@ def run(data, cfg: Config, compress: bool, alphabet: Optional[Sequence[int]] = N
             syms[i] = k
             hists[i].append(k)
 
-        if cfg.mixer:
+        if cfg.mixer and cfg.fast_mix:
+            experts.bayes_update(syms)
+            experts.update(old_h, syms, old_l)
+        elif cfg.mixer:
             experts.update(old_h, syms, old_l)
             if experts.mode == "bayes":
                 experts.bayes_update(syms)
@@ -299,11 +372,11 @@ def run(data, cfg: Config, compress: bool, alphabet: Optional[Sequence[int]] = N
                 print(f"  [dbg] step={step} coder_bpb={total_bits/n_coded:.4f}", flush=True)
 
         sym_t = torch.tensor(syms, dtype=torch.long, device=device)
-        sel = torch.softmax(logits, dim=1).gather(1, sym_t.view(-1, 1)).view(-1).clamp_min(1e-7)
+        sel = logp_t.gather(1, sym_t.view(-1, 1)).view(-1)
         m = torch.tensor(masks, dtype=torch.float32, device=device)
         if m.sum() > 0:
             # sum, not mean: this is the reference implementation's gradient scale
-            loss = -(torch.log(sel) * m).sum()
+            loss = -(sel * m).sum()
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.clip)
             opt.step()

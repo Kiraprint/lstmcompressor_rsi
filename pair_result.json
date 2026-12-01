@@ -1,0 +1,23 @@
+{
+  "reps": 3,
+  "baseline_s": [
+    18.87,
+    19.77,
+    19.95
+  ],
+  "ours_s": [
+    28.7,
+    26.72,
+    26.62
+  ],
+  "paired_ratio": [
+    1.521,
+    1.352,
+    1.334
+  ],
+  "median_ratio": 1.352,
+  "budget_ratio": 1.5,
+  "bytes": 29879,
+  "ok": true,
+  "verdict": "within"
+}
