@@ -44,44 +44,71 @@ def arrow(ax, x1, y1, x2, y2, color=GREY, style="-|>", rad=0.0, lw=1.1, ls="-"):
 
 
 # ---------------------------------------------------------------- pipeline ----
-fig, ax = plt.subplots(figsize=(9.2, 4.3))
-ax.set_xlim(0, 10)
-ax.set_ylim(0, 5)
+fig, ax = plt.subplots(figsize=(5.6, 4.5))
+ax.set_xlim(0, 5.6)
+ax.set_ylim(0, 5.6)
 ax.axis("off")
 
-box(ax, 0.15, 3.55, 1.75, 0.95, "файл\n100 000 Б", "#eef3f8", INK)
-box(ax, 2.25, 3.55, 1.95, 0.95, "128 потоков\nпо 625 Б", "#eef3f8", INK)
-box(ax, 4.55, 3.55, 2.05, 0.95, "LSTM\n768×1", "#e6f0f7", NEU, weight="bold")
-box(ax, 7.0, 3.55, 2.15, 0.95, "$p_{nn}(x_t)$", "#e6f0f7", NEU)
-
-box(ax, 4.55, 1.85, 2.05, 0.95, "order-1…6\n+ LZP", "#fbeee6", STAT, weight="bold")
-box(ax, 7.0, 1.85, 2.15, 0.95, "$p_e(x_t)$", "#fbeee6", STAT)
-
-box(ax, 2.15, 2.42, 1.95, 1.00, "байесовское\nпереключение", "#eaf5ee", MIX,
+box(ax, 0.25, 4.55, 2.4, 0.85, "файл 100 000 Б\n→ 128 потоков", "#eef3f8", INK)
+box(ax, 3.0, 4.55, 2.35, 0.85, "LSTM, hidden 768", "#e6f0f7", NEU, weight="bold")
+box(ax, 3.0, 3.35, 2.35, 0.85, "$p_{nn}(x_t \\,|\\, x_{<t})$", "#e6f0f7", NEU)
+box(ax, 3.0, 2.15, 2.35, 0.85, "order-1…6, LZP\n$p_e(x_t)$", "#fbeee6", STAT)
+box(ax, 0.25, 2.55, 2.35, 1.05, "байесовское\nпереключение", "#eaf5ee", MIX,
     size=10, weight="bold")
-box(ax, 0.15, 2.42, 1.65, 1.00, "арифм.\nкодер", "#eef3f8", INK)
-box(ax, 0.15, 1.15, 1.65, 0.85, "биты", "#f2f2f2", GREY)
-box(ax, 2.15, 1.15, 1.95, 0.85, "шаг SGD", "#f7f0e6", "#9a6b2f", size=9.5)
+box(ax, 0.25, 1.35, 2.35, 0.8, "арифм. кодер", "#eef3f8", INK)
+box(ax, 0.25, 0.25, 2.35, 0.75, "биты", "#f2f2f2", GREY)
 
-arrow(ax, 1.9, 4.02, 2.25, 4.02)
-arrow(ax, 4.2, 4.02, 4.55, 4.02)
-arrow(ax, 6.6, 4.02, 7.0, 4.02)
-arrow(ax, 8.05, 3.55, 8.05, 2.8)
-arrow(ax, 6.6, 2.32, 7.0, 2.32)
-arrow(ax, 7.0, 3.0, 4.15, 2.95, color=MIX, lw=1.3)
-arrow(ax, 2.15, 2.92, 1.8, 2.92, color=MIX, lw=1.3)
-arrow(ax, 0.97, 2.42, 0.97, 2.0)
-arrow(ax, 3.1, 1.15, 3.1, 0.55, color="#9a6b2f")
-arrow(ax, 3.1, 0.55, 5.55, 0.55, color="#9a6b2f")
-arrow(ax, 5.55, 0.55, 5.55, 3.55, color="#9a6b2f", rad=-0.25)
+arrow(ax, 2.65, 4.97, 3.0, 4.97)
+arrow(ax, 4.17, 4.55, 4.17, 4.2)
+arrow(ax, 4.17, 3.35, 4.17, 3.0)
+arrow(ax, 3.0, 3.78, 2.6, 3.35, color=MIX, lw=1.3)
+arrow(ax, 3.0, 2.57, 2.6, 2.85, color=MIX, lw=1.3)
+arrow(ax, 1.42, 2.55, 1.42, 2.15)
+arrow(ax, 1.42, 1.35, 1.42, 1.0)
+arrow(ax, 0.05, 0.62, -0.35, 0.62, color="#9a6b2f")
+ax.annotate("", xy=(4.17, 4.0), xytext=(5.35, 0.62),
+            arrowprops=dict(arrowstyle="-", color="#9a6b2f", lw=1.0,
+                            connectionstyle="arc3,rad=-0.28"))
+ax.text(5.15, 2.05, "шаг SGD\nна символ", fontsize=8, color="#9a6b2f",
+        rotation=-90, va="center", ha="center")
+ax.text(2.62, 2.32, "$p=$\n$\\sum w_e p_e$", fontsize=8.6, color=MIX,
+        ha="center", va="center")
+fig.savefig(OUT / "loop.png")
+plt.close(fig)
 
-ax.text(5.55, 3.16, "$p=\\sum_e w_e p_e$", fontsize=11, color=MIX,
-        ha="center", va="center", weight="bold",
-        bbox=dict(fc="white", ec="none", pad=1.5))
-ax.text(3.1, 0.35, "один шаг на символ, затем следующий байт", fontsize=8.2, color="#9a6b2f",
-        ha="center", va="top")
-ax.text(8.05, 2.62, "линейно, не логи", fontsize=8.2, color=GREY, ha="center", va="center")
-fig.savefig(OUT / "pipeline.png")
+# ------------------------------------------------------------------- zoom ----
+fig, ax = plt.subplots(figsize=(5.2, 4.5))
+ax.set_xlim(0, 5.2)
+ax.set_ylim(0, 5.6)
+ax.axis("off")
+
+rows = [("сеть LSTM", NEU, "#e6f0f7"), ("order-1", STAT, "#fbeee6"),
+        ("order-2", STAT, "#fbeee6"), ("order-3", STAT, "#fbeee6"),
+        ("order-4", STAT, "#fbeee6"), ("order-6", STAT, "#fbeee6"),
+        ("LZP (match)", "#9aa7b3", "#eef1f4")]
+y0, h, gap = 5.0, 0.5, 0.13
+for i, (label, edge, face) in enumerate(rows):
+    y = y0 - i * (h + gap)
+    box(ax, 0.05, y, 1.55, h, label, face, edge, size=8.6)
+    ax.text(1.75, y + h / 2, f"$p_{i}$", fontsize=8.6, color=edge, va="center")
+    arrow(ax, 1.98, y + h / 2, 2.35, y + h / 2, color=edge, lw=1.0)
+
+ytop = y0 + h
+ybot = y0 - 6 * (h + gap)
+ax.text(0.05, ytop + 0.16, "7 экспертов на каждый поток", fontsize=8.6, color=GREY)
+
+box(ax, 2.38, ybot + 0.5, 1.55, (ytop - ybot) - 1.0, "$\\sum_e w_e p_e$",
+    "#eaf5ee", MIX, size=11, weight="bold")
+ax.text(3.16, ybot + 0.16, "$\\mathbf{w}\\in\\mathbb{R}^7$,  $\\sum w_e = 1$",
+        fontsize=9, color=MIX, ha="center")
+arrow(ax, 3.95, (ytop + ybot) / 2, 4.35, (ytop + ybot) / 2, color=MIX, lw=1.3)
+box(ax, 4.38, (ytop + ybot) / 2 - 0.45, 0.78, 0.9, "$p(x_t)$", "#e6f0f7", INK, size=9)
+
+ax.text(2.6, 0.62, "свой $\\mathbf{w}$ у каждого\nиз 128 потоков", fontsize=8.6,
+        color=INK, ha="center", va="center")
+ax.text(2.6, 0.06, "пересчёт на каждом шаге, после символа", fontsize=7.8,
+        color=GREY, ha="center", va="center")
+fig.savefig(OUT / "zoom.png")
 plt.close(fig)
 
 # ---------------------------------------------------------------- switching ---
@@ -214,4 +241,4 @@ ax.annotate(f"конец: сеть {W[-1, 0]:.2f}", xy=(x[-1] - 12, 0.75), xytex
 fig.savefig(OUT / "switch.png")
 plt.close(fig)
 
-print("schematics -> figs/pipeline.png, figs/switch.png")
+print("schematics -> figs/loop.png, figs/zoom.png, figs/switch.png")
