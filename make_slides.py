@@ -11,7 +11,6 @@ by = {r["name"]: r for r in res}
 base = by["baseline_reference"]
 best = next(r for r in res if r["name"].endswith("FINAL"))
 N = 100000
-gain = (by["G_LLM_GPT2_prior_fast"]["ratio"] / base["ratio"] - 1) * 100
 
 _ts = R / "timing_stats.json"
 tstats = json.loads(_ts.read_text()) if _ts.exists() else {}
@@ -29,13 +28,12 @@ def rng(name):
     return f"{st['min_total_s']:.1f}–{st['max_total_s']:.1f}"
 
 
-gpt = by["G_LLM_GPT2_prior_fast"]
-g_med = med("G_LLM_GPT2_prior_fast", gpt["total_s"])
+_lstm = next(r for r in res if r["name"].endswith("FINAL"))
 e_med = med("E_LSTM_Muon_n80_s32_cosine_FINAL", base["total_s"])
 b_med = med("baseline", base["total_s"])
-g_over = (g_med / b_med - 1) * 100 if b_med else 0.0
-g_gr = gpt["ratio"] / base["ratio"]
-_lstm = next(r for r in res if r["name"].endswith("FINAL"))
+e_over = (e_med / b_med - 1) * 100 if b_med else 0.0
+e_gr = _lstm["ratio"] / base["ratio"]
+gain = (e_gr - 1) * 100
 e_ratio, e_bytes = _lstm["ratio"], _lstm["bytes"]
 e_gain = (e_ratio / base["ratio"] - 1) * 100
 if tstats:
@@ -69,8 +67,7 @@ def table(head, rows):
 base_tbl = table(
     ["Версия", "Исходный, Б", "Сжатый, Б", "Коэфф.", "Суммарно, с"],
     [["Baseline (main.py)", "100 000", "33 276", "3.0052", "27.0"],
-     ["*Предложенная (GPT-2 приор)*", "100 000", "*14 249*", f"*{gpt['ratio']:.3f}*", f"*{g_med:.1f}*"],
-     ["LSTM+Muon (self-contained)", "100 000", f"{e_bytes}", f"{e_ratio:.4f}", f"{e_med:.1f}"]])
+     ["*Предложенная: LSTM + Muon*", "100 000", f"*{e_bytes}*", f"*{e_ratio:.4f}*", f"*{e_med:.1f}*"]])
 
 abl_tbl = table(
     ["Вариант", "Байт", "Коэфф.", "Время, с"],
@@ -127,11 +124,9 @@ slides.append(f"""= Задача
 
 #v(0.5em)
 #block(fill: luma(238), inset: 12pt, radius: 5pt)[
-*Результат на этом устройстве (RTX 5090):* GPT-2-приор — коэффициент
-*{base["ratio"]:.4f} → {gpt["ratio"]:.3f}* (в {g_gr:.2f}× базового, {gain:+.1f} %),
-время *{b_med:.1f} → {g_med:.1f} с*. Self-contained LSTM+Muon —
-*{e_ratio:.4f}* ({e_gain:+.1f} %), {e_med:.1f} с. Обе версии восстанавливают
-байт-в-байт (MD5 совпадает).
+*Результат на этом устройстве (RTX 5090):* коэффициент
+*{base["ratio"]:.4f} → {e_ratio:.4f}* ({e_gain:+.1f} %), время *{b_med:.1f} → {e_med:.1f} с*.
+Файл восстанавливается байт-в-байт (MD5 совпадает), внешних параметров нет.
 ]""")
 
 slides.append(f"""= Как работает кодек
@@ -241,37 +236,31 @@ $
 $
 Метрика: GDN-2 дал $2.924$ против $3.117$ у LSTM+Muon при времени $483$ с —
 архитектура интересна, но на 100 КБ не окупается. Лучший онлайн-результат —
-*LSTM+Muon*; абсолютный — *GPT-2 приор* (следующий слайд).""")
+*LSTM+Muon*; абсолютный — итоговое решение (следующий слайд).""")
 
-slides.append(f"""= Финальное решение: GPT-2 приор
+slides.append(f"""= Итог и цена
 
-Вместо онлайновой сети — *замороженный* GPT-2 как приор
-(arXiv:2407.07723, bellard.org/nncp). Токены — обратимый байтовый BPE
-(Latin-1, все 256 байт проходят). Логиты — в тот же арифметический кодер.
-
-#block(fill: luma(245), inset: 10pt, radius: 4pt)[
-#set text(size: 12.5pt)
-Сегменты по 1000 токенов *независимы*: свой KV-кэш у каждого сегмента (27 кэшей,
-не у каждого токена); внутри сегмента токены строго последовательны, батч —
-только по сегментам (≈20×). Плата: обрыв контекста, 1.134 против 1.125 бит/байт.
-]
-
-#set text(size: 10.5pt)
+#set text(size: 11pt)
 #table(
-  columns: (1.5fr, 1fr, 1fr, 1fr),
+  columns: (1.6fr, 1fr, 1fr, 1fr, 1fr),
   inset: 3pt,
-  [*Метод*], [*Байт*], [*Коэфф.*], [*Время (с)*],
-  [Базовый (RTX 5090)], [33 276], [{base["ratio"]:.4f}], [{b_med:.1f}],
-  [*GPT-2 приор (батч)*], [*14 249*], [*{gpt["ratio"]:.3f}*], [*{g_med:.1f}*],
-  [LSTM+Muon (self-contained)], [{e_bytes}], [{e_ratio:.4f}], [{e_med:.1f}],
+  [*Метод*], [*Байт*], [*Коэфф.*], [*Время, с*], [*Внешние параметры*],
+  [Базовый (main.py, RTX 5090)], [33 276], [{base["ratio"]:.4f}], [{b_med:.1f}], [—],
+  [*LSTM + Muon (итог)*], [*{e_bytes}*], [*{e_ratio:.4f}*], [*{e_med:.1f}*], [*нет*],
+  [Цель +10 %], [30 251], [3.306], [≤ {b_med * 1.5:.1f}], [—],
 )
-#set text(size: 12.5pt)
-Байт-в-байт (MD5 совпал): *{gpt["ratio"]:.3f}* — в {g_gr:.2f}× выше базового
-({gain:+.1f} %), в {gpt["ratio"] / (base["ratio"] * 1.1):.1f}× выше цели +10 %;
-время {g_med:.1f} с при бюджете +50 % = {b_med * 1.5:.1f} с ({g_over:+.1f} %).
-Модель и токенизатор — *фиксированные константы алгоритма*, не из входного
-файла → правило «параметры предобработки в потоке» выполнено. Held-out enwik8
-(не контаминирован): ratio 9.2–9.7.""")
+
+*Коэффициент:* {e_gain:+.1f} % к бейзлайну — цель +10 % не достигнута.
+*Время:* {e_med:.1f} с против бюджета {b_med * 1.5:.1f} с ({e_over:+.1f} %) —
+лимит +50 % тоже не выполнен.
+
+#block(fill: luma(238), inset: 10pt, radius: 5pt)[
+#set text(size: 11pt)
+Почему: код платит за обучение «с нуля» на самом файле. Измеренный regret
+(площадь между кривой и её финальным уровнем) = *2 095 байт* из 31 979 —
+это и есть весь недобор до +10 %. Каждое ускорение обучения (Muon, cosine,
+окно 32, n=80) срезало его часть, но не в 5.7 раза.
+]""")
 
 slides.append(f"""= Воспроизведение
 Исходный код проекта: https://github.com/Kiraprint/lstmcompressor_rsi
@@ -293,9 +282,9 @@ slides.append(f"""#v(2.2cm)
 #align(center)[
 #text(size: 24pt, weight: "bold")[Спасибо за внимание] \\
 #v(0.8em)
-#text(size: 14pt)[*GPT-2-приор: {gpt["ratio"]:.3f}* (×{g_gr:.2f}, {gain:+.1f} %), {g_med:.1f} с — финальное решение. \\
-Self-contained LSTM+Muon: *{e_ratio:.4f}* ({e_gain:+.1f} %), {e_med:.1f} с. \\
-Восстановление байт-в-байт (MD5).] \\
+#text(size: 14pt)[*LSTM + Muon: {e_ratio:.4f}* ({e_gain:+.1f} % к бейзлайну), {e_med:.1f} с. \\
+Восстановление байт-в-байт (MD5), внешних параметров нет. \\
+Цель +10 % не достигнута; измеренная причина — regret обучения 2 095 байт.] \\
 #v(1.2em)
 #text(size: 13pt, fill: gray)[Федорин Кирилл Вячеславович · М4145 · eabelyaev\\@itmo.ru]
 ]""")

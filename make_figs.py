@@ -16,7 +16,9 @@ plt.rcParams.update({"font.size": 10.5, "axes.grid": True, "grid.alpha": 0.3,
                      "figure.dpi": 200, "savefig.bbox": "tight"})
 
 res = json.loads(Path("final_results.json").read_text())
-base_bytes = Path("bench_baseline/data/enwik5_compressed.dat").stat().st_size
+_dat = Path("bench_baseline/data/enwik5_compressed.dat")
+base_bytes = (_dat.stat().st_size if _dat.exists()
+              else next(r["bytes"] for r in res if r["name"] == "baseline_reference"))
 N = 100000
 _stats = Path("timing_stats.json")
 stats = json.loads(_stats.read_text()) if _stats.exists() else {}
@@ -35,14 +37,11 @@ SHORT = {
     "D_LSTM_Muon_n48_s32": "D  Muon n48 s32",
     "E_LSTM_Muon_n80_s32_cosine_FINAL": "E  Muon n80 s32 cos",
     "F_GDN_Muon_n48_s32": "F  GDN-2 n48 s32",
-    "G_LLM_GPT2_prior_fast": "G  GPT-2 prior",
 }
 STYLE = {"baseline": ("crimson", "*"), "adam": ("#3b6fb6", "o"),
-         "muon": ("#1f9d8f", "o"), "gdn": ("#8e44ad", "s"),
-         "gpt2": ("#c0392b", "*")}
+         "muon": ("#1f9d8f", "o"), "gdn": ("#8e44ad", "s")}
 FAM_LABEL = {"baseline": "базовый (эталон)", "adam": "LSTM + Adam",
-             "muon": "LSTM + Muon", "gdn": "GDN-2 (лин. внимание)",
-             "gpt2": "GPT-2 приор (замороженный)"}
+             "muon": "LSTM + Muon", "gdn": "GDN-2 (лин. внимание)"}
 
 
 def family(r):
@@ -51,8 +50,6 @@ def family(r):
         return "baseline"
     if "GDN" in n:
         return "gdn"
-    if "LLM" in n or "GPT2" in n:
-        return "gpt2"
     return "adam" if "Adam" in n else "muon"
 
 

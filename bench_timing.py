@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Repeated, paired timing measurements for the three reported codecs.
+"""Repeated, paired timing measurements for the two reported codecs.
 
 Bytes are deterministic (identical MD5 on every run), so only wall time varies.
 The host shares the GPU with unrelated processes, and a single baseline reading
 on this machine ranges from 16 s to 27 s, so absolute times are not comparable
-across sessions. Runs are therefore interleaved (baseline, LSTM, GPT-2, repeat)
+across sessions. Runs are therefore interleaved (baseline, LSTM, repeat)
 and the reported statistic is the *paired* time ratio of each codec to the
 baseline measured in the same repetition.
 
@@ -23,17 +23,6 @@ PY = str(ROOT / ".venv" / "bin" / "python")
 REPS = int(sys.argv[1]) if len(sys.argv) > 1 else 3
 SRC = str(ROOT / "data" / "enwik5")
 
-LLM_CMD = """
-import sys, json, hashlib
-from llm_codec_fast import LLMCodecFast
-data = open(sys.argv[1], 'rb').read()
-c = LLMCodecFast()
-r = c.compress(data)
-d = c.decompress(r['frame'])
-print(json.dumps({'encode_s': r['encode_s'], 'decode_s': d['decode_s'],
-                  'bytes': len(r['frame']), 'ok': d['data'] == data,
-                  'md5': hashlib.md5(d['data']).hexdigest()}))
-"""
 
 
 def run(cmd, cwd=ROOT):
@@ -57,21 +46,12 @@ def lstm():
             "total_s": d["total_s"], "bytes": d["compressed"], "ok": d["success"]}
 
 
-def llm():
-    out = run([PY, "-c", LLM_CMD, SRC])
-    d = json.loads(out[out.index("{"):])
-    return {"enc_s": round(d["encode_s"], 2), "dec_s": round(d["decode_s"], 2),
-            "total_s": round(d["encode_s"] + d["decode_s"], 2),
-            "bytes": d["bytes"], "ok": d["ok"]}
-
-
 CASES = [("baseline", baseline),
-         ("E_LSTM_Muon_n80_s32_cosine_FINAL", lstm),
-         ("G_LLM_GPT2_prior_fast", llm)]
+         ("E_LSTM_Muon_n80_s32_cosine_FINAL", lstm)]
 
 samples = {name: [] for name, _ in CASES}
 for rep in range(1, REPS + 1):
-    for name, fn in CASES:          # interleaved: same host state for all three
+    for name, fn in CASES:          # interleaved: same host state for both
         r = fn()
         r["rep"] = rep
         samples[name].append(r)
@@ -106,9 +86,9 @@ stats["_meta"] = {
     "interleaved": True,
     "baseline_median_s": bm,
     "budget_50pct_s": round(bm * 1.5, 2),
-    "note": ("Прогоны чередуются (baseline, LSTM, GPT-2), поэтому дрейф хоста "
-             "влияет на все три одинаково; paired_time_ratio — отношение времени "
-             "кодеков к бейзлайну в том же повторе."),
+    "note": ("Прогоны чередуются (baseline, LSTM), поэтому дрейф хоста влияет "
+             "на оба кодека одинаково; paired_time_ratio — отношение времени "
+             "кодека к бейзлайну в том же повторе."),
 }
 (ROOT / "timing_stats.json").write_text(json.dumps(stats, indent=2) + "\n")
 print("\n" + json.dumps(stats, indent=2))
