@@ -232,7 +232,7 @@ $ M_t = γ_t M_(t-1) + w_t v_t^T, quad w_t = op("softmax")(W_w e_t), quad M_t in
 
 == Итоговая конфигурация и её цена
 
-Итог: `arch=lstm, n_streams=128, seq_len=20, hidden=768, emb=150, optimizer=muon,
+Итог: `arch=lstm, n_streams=160, seq_len=16, hidden=768, emb=150, optimizer=muon,
 muon_lr_scale=4.0, sched=cosine (5e-3 -> 1e-4), seed=1234`. Кодек даёт
 {_lstm["ratio"]:.3f}× ({_lstm["bytes"]} байт, {(_lstm["ratio"] / ref_ratio - 1) * 100:+.1f} %
 к бейзлайну) за {e_med:.1f} с, то есть {e_paired:.2f}× времени бейзлайна. Требование

@@ -43,14 +43,14 @@
   {
     "name": "H_LSTM_Muon_bayes_FINAL",
     "ok": true,
-    "bytes": 29879,
-    "ratio": 3.3468,
-    "bpb": 2.3724,
-    "enc_s": 15.17,
-    "dec_s": 13.1,
-    "total_s": 28.27,
-    "arch": "lstm+bayes-switch+fast",
-    "note": "ФИНАЛЬНОЕ РЕШЕНИЕ. Онлайн LSTM + Muon + байесовское переключение экспертов (линейная смесь w_e p_e, постериор с примесью 0.2 -> 0.02, count_prior 0), эксперты считаются батчем (numpy-gather вместо цикла по потокам). n_streams 128, seq_len 20. MD5 1a80469f183a11d050e37e908bc65f75, roundtrip verified."
+    "bytes": 29232,
+    "ratio": 3.4209,
+    "bpb": 2.3183,
+    "enc_s": 14.67,
+    "dec_s": 11.81,
+    "total_s": 26.49,
+    "arch": "lstm+bayes-switch+wide-ngrams",
+    "note": "ФИНАЛЬНОЕ РЕШЕНИЕ. Онлайн LSTM + Muon + байесовское переключение n-грамм: линейная смесь w_e p_e, постериор с примесью 0.95 -> 0.02, count_prior 0. Эксперты — order-1..6,8 (общие таблицы, батчевый gather); LZP отключён как измеренно бесполезный. n_streams 160, seq_len 16. MD5 1a80469f183a11d050e37e908bc65f75."
   },
   {
     "name": "A_LSTM_Adam_n128_s13",

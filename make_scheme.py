@@ -18,99 +18,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 
-OUT = Path("figs")
-OUT.mkdir(exist_ok=True)
-plt.rcParams.update({"font.size": 10, "figure.dpi": 200, "savefig.bbox": "tight",
-                     "font.family": "DejaVu Sans"})
-
-INK = "#1a3a5c"
-NEU = "#2f6f9f"
-STAT = "#c0673b"
-MIX = "#3f8f5f"
-GREY = "#6b7a88"
-
-
-def box(ax, x, y, w, h, text, face, edge, size=9.5, weight="normal"):
-    ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.012,rounding_size=0.02",
-                                linewidth=1.1, facecolor=face, edgecolor=edge))
-    ax.text(x + w / 2, y + h / 2, text, ha="center", va="center", fontsize=size,
-            color=edge, weight=weight, linespacing=1.35)
-
-
-def arrow(ax, x1, y1, x2, y2, color=GREY, style="-|>", rad=0.0, lw=1.1, ls="-"):
-    ax.add_patch(FancyArrowPatch((x1, y1), (x2, y2), arrowstyle=style, mutation_scale=11,
-                                 linewidth=lw, color=color, linestyle=ls,
-                                 connectionstyle=f"arc3,rad={rad}"))
-
-
-# ---------------------------------------------------------------- pipeline ----
-fig, ax = plt.subplots(figsize=(5.6, 4.5))
-ax.set_xlim(0, 5.6)
-ax.set_ylim(0, 5.6)
-ax.axis("off")
-
-box(ax, 0.25, 4.55, 2.4, 0.85, "файл 100 000 Б\n→ 128 потоков", "#eef3f8", INK)
-box(ax, 3.0, 4.55, 2.35, 0.85, "LSTM, hidden 768", "#e6f0f7", NEU, weight="bold")
-box(ax, 3.0, 3.35, 2.35, 0.85, "$p_{nn}(x_t \\,|\\, x_{<t})$", "#e6f0f7", NEU)
-box(ax, 3.0, 2.15, 2.35, 0.85, "order-1…6, LZP\n$p_e(x_t)$", "#fbeee6", STAT)
-box(ax, 0.25, 2.55, 2.35, 1.05, "байесовское\nпереключение", "#eaf5ee", MIX,
-    size=10, weight="bold")
-box(ax, 0.25, 1.35, 2.35, 0.8, "арифм. кодер", "#eef3f8", INK)
-box(ax, 0.25, 0.25, 2.35, 0.75, "биты", "#f2f2f2", GREY)
-
-arrow(ax, 2.65, 4.97, 3.0, 4.97)
-arrow(ax, 4.17, 4.55, 4.17, 4.2)
-arrow(ax, 4.17, 3.35, 4.17, 3.0)
-arrow(ax, 3.0, 3.78, 2.6, 3.35, color=MIX, lw=1.3)
-arrow(ax, 3.0, 2.57, 2.6, 2.85, color=MIX, lw=1.3)
-arrow(ax, 1.42, 2.55, 1.42, 2.15)
-arrow(ax, 1.42, 1.35, 1.42, 1.0)
-arrow(ax, 0.05, 0.62, -0.35, 0.62, color="#9a6b2f")
-ax.annotate("", xy=(4.17, 4.0), xytext=(5.35, 0.62),
-            arrowprops=dict(arrowstyle="-", color="#9a6b2f", lw=1.0,
-                            connectionstyle="arc3,rad=-0.28"))
-ax.text(5.15, 2.05, "шаг SGD\nна символ", fontsize=8, color="#9a6b2f",
-        rotation=-90, va="center", ha="center")
-ax.text(2.62, 2.32, "$p=$\n$\\sum w_e p_e$", fontsize=8.6, color=MIX,
-        ha="center", va="center")
-fig.savefig(OUT / "loop.png")
-plt.close(fig)
-
-# ------------------------------------------------------------------- zoom ----
-fig, ax = plt.subplots(figsize=(5.2, 4.5))
-ax.set_xlim(0, 5.2)
-ax.set_ylim(0, 5.6)
-ax.axis("off")
-
-rows = [("сеть LSTM", NEU, "#e6f0f7"), ("order-1", STAT, "#fbeee6"),
-        ("order-2", STAT, "#fbeee6"), ("order-3", STAT, "#fbeee6"),
-        ("order-4", STAT, "#fbeee6"), ("order-6", STAT, "#fbeee6"),
-        ("LZP (match)", "#9aa7b3", "#eef1f4")]
-y0, h, gap = 5.0, 0.5, 0.13
-for i, (label, edge, face) in enumerate(rows):
-    y = y0 - i * (h + gap)
-    box(ax, 0.05, y, 1.55, h, label, face, edge, size=8.6)
-    ax.text(1.75, y + h / 2, f"$p_{i}$", fontsize=8.6, color=edge, va="center")
-    arrow(ax, 1.98, y + h / 2, 2.35, y + h / 2, color=edge, lw=1.0)
-
-ytop = y0 + h
-ybot = y0 - 6 * (h + gap)
-ax.text(0.05, ytop + 0.16, "7 экспертов на каждый поток", fontsize=8.6, color=GREY)
-
-box(ax, 2.38, ybot + 0.5, 1.55, (ytop - ybot) - 1.0, "$\\sum_e w_e p_e$",
-    "#eaf5ee", MIX, size=11, weight="bold")
-ax.text(3.16, ybot + 0.16, "$\\mathbf{w}\\in\\mathbb{R}^7$,  $\\sum w_e = 1$",
-        fontsize=9, color=MIX, ha="center")
-arrow(ax, 3.95, (ytop + ybot) / 2, 4.35, (ytop + ybot) / 2, color=MIX, lw=1.3)
-box(ax, 4.38, (ytop + ybot) / 2 - 0.45, 0.78, 0.9, "$p(x_t)$", "#e6f0f7", INK, size=9)
-
-ax.text(2.6, 0.62, "свой $\\mathbf{w}$ у каждого\nиз 128 потоков", fontsize=8.6,
-        color=INK, ha="center", va="center")
-ax.text(2.6, 0.06, "пересчёт на каждом шаге, после символа", fontsize=7.8,
-        color=GREY, ha="center", va="center")
-fig.savefig(OUT / "zoom.png")
-plt.close(fig)
-
 # ---------------------------------------------------------------- switching ---
 def measure_weights() -> dict:
     """Re-record the expert weights with one real encode pass (no coder)."""
@@ -197,7 +104,8 @@ def measure_weights() -> dict:
         if step % 16 == 0:
             wl.append([round(float(x), 5) for x in exp.w.mean(axis=0)])
             bpb.append(round(bits / max(1, coded), 5))
-    return {"w": wl, "bpb": bpb, "step": 16}
+    return {"w": wl, "bpb": bpb, "step": 16, "orders": list(cfg.orders),
+            "E": exp.E, "n_streams": n}
 
 
 _CACHE = Path("/tmp/wlog.json")
@@ -207,6 +115,101 @@ else:
     print("recording expert weights (one encode pass)…")
     data = measure_weights()
     _CACHE.write_text(json.dumps(data))
+
+
+OUT = Path("figs")
+OUT.mkdir(exist_ok=True)
+plt.rcParams.update({"font.size": 10, "figure.dpi": 200, "savefig.bbox": "tight",
+                     "font.family": "DejaVu Sans"})
+
+INK = "#1a3a5c"
+NEU = "#2f6f9f"
+STAT = "#c0673b"
+MIX = "#3f8f5f"
+GREY = "#6b7a88"
+
+
+def box(ax, x, y, w, h, text, face, edge, size=9.5, weight="normal"):
+    ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.012,rounding_size=0.02",
+                                linewidth=1.1, facecolor=face, edgecolor=edge))
+    ax.text(x + w / 2, y + h / 2, text, ha="center", va="center", fontsize=size,
+            color=edge, weight=weight, linespacing=1.35)
+
+
+def arrow(ax, x1, y1, x2, y2, color=GREY, style="-|>", rad=0.0, lw=1.1, ls="-"):
+    ax.add_patch(FancyArrowPatch((x1, y1), (x2, y2), arrowstyle=style, mutation_scale=11,
+                                 linewidth=lw, color=color, linestyle=ls,
+                                 connectionstyle=f"arc3,rad={rad}"))
+
+
+# ---------------------------------------------------------------- pipeline ----
+fig, ax = plt.subplots(figsize=(5.6, 4.5))
+ax.set_xlim(0, 5.6)
+ax.set_ylim(0, 5.6)
+ax.axis("off")
+
+box(ax, 0.25, 4.55, 2.4, 0.85, "файл 100 000 Б\n→ 128 потоков", "#eef3f8", INK)
+box(ax, 3.0, 4.55, 2.35, 0.85, "LSTM, hidden 768", "#e6f0f7", NEU, weight="bold")
+box(ax, 3.0, 3.35, 2.35, 0.85, "$p_{nn}(x_t \\,|\\, x_{<t})$", "#e6f0f7", NEU)
+box(ax, 3.0, 2.15, 2.35, 0.85, "order-1…6, LZP\n$p_e(x_t)$", "#fbeee6", STAT)
+box(ax, 0.25, 2.55, 2.35, 1.05, "байесовское\nпереключение", "#eaf5ee", MIX,
+    size=10, weight="bold")
+box(ax, 0.25, 1.35, 2.35, 0.8, "арифм. кодер", "#eef3f8", INK)
+box(ax, 0.25, 0.25, 2.35, 0.75, "биты", "#f2f2f2", GREY)
+
+arrow(ax, 2.65, 4.97, 3.0, 4.97)
+arrow(ax, 4.17, 4.55, 4.17, 4.2)
+arrow(ax, 4.17, 3.35, 4.17, 3.0)
+arrow(ax, 3.0, 3.78, 2.6, 3.35, color=MIX, lw=1.3)
+arrow(ax, 3.0, 2.57, 2.6, 2.85, color=MIX, lw=1.3)
+arrow(ax, 1.42, 2.55, 1.42, 2.15)
+arrow(ax, 1.42, 1.35, 1.42, 1.0)
+arrow(ax, 0.05, 0.62, -0.35, 0.62, color="#9a6b2f")
+ax.annotate("", xy=(4.17, 4.0), xytext=(5.35, 0.62),
+            arrowprops=dict(arrowstyle="-", color="#9a6b2f", lw=1.0,
+                            connectionstyle="arc3,rad=-0.28"))
+ax.text(5.15, 2.05, "шаг SGD\nна символ", fontsize=8, color="#9a6b2f",
+        rotation=-90, va="center", ha="center")
+ax.text(2.62, 2.32, "$p=$\n$\\sum w_e p_e$", fontsize=8.6, color=MIX,
+        ha="center", va="center")
+fig.savefig(OUT / "loop.png")
+plt.close(fig)
+
+# ------------------------------------------------------------------- zoom ----
+fig, ax = plt.subplots(figsize=(5.2, 4.5))
+ax.set_xlim(0, 5.2)
+ax.set_ylim(0, 5.6)
+ax.axis("off")
+
+rows = [("сеть LSTM", NEU, "#e6f0f7")] + [
+    (f"order-{k}", STAT, "#fbeee6") for k in data.get("orders", (1, 2, 3, 4, 5, 6, 8))]
+y0, h, gap = 5.35, 0.40, 0.09
+for i, (label, edge, face) in enumerate(rows):
+    y = y0 - i * (h + gap)
+    box(ax, 0.05, y, 1.55, h, label, face, edge, size=8.6)
+    ax.text(1.75, y + h / 2, f"$p_{i}$", fontsize=8.6, color=edge, va="center")
+    arrow(ax, 1.98, y + h / 2, 2.35, y + h / 2, color=edge, lw=1.0)
+
+ytop = y0 + h
+ybot = y0 - 6 * (h + gap)
+ax.text(0.05, ytop + 0.16, f"{len(rows)} экспертов на каждый поток",
+        fontsize=8.6, color=GREY)
+
+box(ax, 2.38, ybot + 0.5, 1.55, (ytop - ybot) - 1.0, "$\\sum_e w_e p_e$",
+    "#eaf5ee", MIX, size=11, weight="bold")
+ax.text(3.16, ybot + 0.30, f"$\\mathbf{{w}}\\in\\mathbb{{R}}^{len(rows)}$,  "
+        "$\\sum w_e = 1$", fontsize=8.4, color=MIX, ha="center")
+arrow(ax, 3.95, (ytop + ybot) / 2, 4.35, (ytop + ybot) / 2, color=MIX, lw=1.3)
+box(ax, 4.38, (ytop + ybot) / 2 - 0.45, 0.78, 0.9, "$p(x_t)$", "#e6f0f7", INK, size=9)
+
+ax.text(2.6, 1.10, f"свой $\\mathbf{{w}}$ у каждого из {data.get('n_streams', 128)} потоков",
+        fontsize=8.0, color=INK, ha="center", va="center")
+ax.text(2.6, 0.55, "пересчёт на каждом шаге, после символа", fontsize=7.6,
+        color=GREY, ha="center", va="center")
+fig.savefig(OUT / "zoom.png")
+plt.close(fig)
+
+
 W = np.array(data["w"])
 bpb = np.array(data["bpb"])
 step = data["step"]

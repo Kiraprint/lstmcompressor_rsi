@@ -159,8 +159,9 @@ class FastExperts:
         self.V = vocab
         self.n = n_streams
         self.orders = [Table(k, vocab) for k in cfg.orders]
-        self.match = [MatchModel(vocab) for _ in range(n_streams)]
-        self.E = 1 + len(self.orders) + 1
+        self.use_lzp = bool(getattr(cfg, "lzp", True))
+        self.match = [MatchModel(vocab) for _ in range(n_streams)] if self.use_lzp else []
+        self.E = 1 + len(self.orders) + (1 if self.use_lzp else 0)
         self.mode = cfg.mix_mode
         self.alpha = float(cfg.switch_alpha)
         self.alpha_start = float(cfg.switch_alpha)
@@ -183,14 +184,15 @@ class FastExperts:
             _, P = m.probs(hists)
             pk[:, e, :] = P
         # LZP: one row per stream, built from the match model's confidence
-        for i, h in enumerate(hists):
-            row = self._match_row
-            row.fill(0.0)
-            conf = self.match[i].logp(h, row, poss[i])
-            if conf <= 0.0 or row.sum() <= 0.0:
-                pk[i, -1, :] = 0.0
-            else:
-                pk[i, -1, :] = row / row.sum()
+        if self.use_lzp:
+            for i, h in enumerate(hists):
+                row = self._match_row
+                row.fill(0.0)
+                conf = self.match[i].logp(h, row, poss[i])
+                if conf <= 0.0 or row.sum() <= 0.0:
+                    pk[i, -1, :] = 0.0
+                else:
+                    pk[i, -1, :] = row / row.sum()
         p = np.einsum("be,bev->bv", self.w, pk)
         p /= p.sum(axis=1, keepdims=True)
         return p
@@ -210,8 +212,9 @@ class FastExperts:
     def update(self, hists, syms, poss) -> None:
         for m in self.orders:
             m.update(hists, syms)
-        for i, h in enumerate(hists):
-            self.match[i].update(h, syms[i], poss[i])
+        if self.use_lzp:
+            for i, h in enumerate(hists):
+                self.match[i].update(h, syms[i], poss[i])
 
 
 def _lr(cfg: Config, step: int, total: int) -> float:
