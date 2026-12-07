@@ -50,6 +50,9 @@ class Config:
     fast_mix: bool = True        # batched expert scoring (identical math, faster)
     orders: Tuple[int, ...] = (1, 2, 3, 4, 6)
     lzp: bool = True              # LZP match expert (measured: inert on enwik5)
+    moe_arch: str = ""            # "" | lstm | gru : second neural expert
+    moe_hidden: int = 256
+    moe_lr: float = 0.01
     switch_alpha: float = 0.02   # fixed-share rate per step in bayes mode
     switch_alpha_end: float = -1.0  # if >= 0, linear cool from switch_alpha to this
     bayes_init_nn: float = 0.9   # initial weight on the neural expert in bayes mode
