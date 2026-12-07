@@ -76,6 +76,8 @@ def measure_weights() -> dict:
         old_l = [len(h) for h in hists]
         exp.set_alpha(step, steps)
         p = exp.bayes_probs(logp_nn, old_h, old_l)
+        snap = ([round(float(x), 5) for x in exp.w.mean(axis=0)]
+                if step % 16 == 0 else None)   # weights that coded this step
         syms = np.zeros(n, dtype=np.int64)
         masks = np.zeros(n, dtype=np.float64)
         for i in range(n):
@@ -101,8 +103,8 @@ def measure_weights() -> dict:
             opt.step()
         seq = torch.cat([seq[:, 1:], sym_t.view(n, 1)], dim=1).detach()
         state = model.detach(new_state)
-        if step % 16 == 0:
-            wl.append([round(float(x), 5) for x in exp.w.mean(axis=0)])
+        if snap is not None:
+            wl.append(snap)
             bpb.append(round(bits / max(1, coded), 5))
     return {"w": wl, "bpb": bpb, "step": 16, "orders": list(cfg.orders),
             "E": exp.E, "n_streams": n}
@@ -225,6 +227,14 @@ ax.set_xlabel(f"шаг кодирования ({data.get('n_streams', 256)} по
 ax.set_ylabel("вес $w_e$", fontsize=9)
 ax.grid(alpha=0.25, axis="y")
 # direct labels instead of a legend: at slide size a legend becomes unreadable
+xmax_f = float(x[-1])
+ax.annotate(f"старт: сеть {W[0, 0]:.2f}", xy=(0, W[0, 0] * 0.94),
+            xytext=(0.16 * xmax_f, 0.93), fontsize=8.6, color=INK,
+            arrowprops=dict(arrowstyle="->", lw=0.9, color=INK))
+ax.annotate(f"шаг 16: {W[1, 0]:.2f}", xy=(16, W[1, 0]), xytext=(0.30 * xmax_f, 0.45),
+            fontsize=8.6, color="white",
+            arrowprops=dict(arrowstyle="->", lw=0.9, color="white"))
+
 net_end = float(W[-1, 0])
 ax.text(0.88 * float(x[-1]), net_end * 0.45, "сеть",
         fontsize=11, color="white", weight="bold", ha="center", va="center")
