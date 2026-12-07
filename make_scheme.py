@@ -217,30 +217,20 @@ names = ["сеть"] + [f"order-{k}" for k in data["orders"]]
 colors = [NEU] + ["#" + c for c in ("f0c9a8", "e5a97c", "d98a55", "c0673b",
                                    "8f4a26", "9aa7b3", "7c8794", "6a7280")][:len(names) - 1]
 
-fig, ax = plt.subplots(figsize=(7.4, 3.5))
+fig, ax = plt.subplots(figsize=(6.4, 3.0))
 ax.stackplot(x, W.T, labels=names, colors=colors, edgecolor="white", linewidth=0.4)
 ax.set_xlim(x[0], x[-1])
 ax.set_ylim(0, 1)
 ax.set_xlabel(f"шаг кодирования ({data.get('n_streams', 256)} потоков)", fontsize=9)
-ax.set_ylabel("вес эксперта $w_e$", fontsize=9)
+ax.set_ylabel("вес $w_e$", fontsize=9)
 ax.grid(alpha=0.25, axis="y")
-ax.legend(loc="lower center", ncol=7, fontsize=7.6, frameon=False,
-          bbox_to_anchor=(0.5, -0.42), handlelength=1.0, columnspacing=0.9)
+# direct labels instead of a legend: at slide size a legend becomes unreadable
+net_end = float(W[-1, 0])
+ax.text(0.88 * float(x[-1]), net_end * 0.45, "сеть",
+        fontsize=11, color="white", weight="bold", ha="center", va="center")
+ax.text(0.88 * float(x[-1]), net_end + (1 - net_end) * 0.55, "n-граммы",
+        fontsize=11, color="white", weight="bold", ha="center", va="center")
 
-ax2 = ax.twinx()
-ax2.plot(x, bpb, color="black", lw=1.3, ls="--")
-ax2.set_ylabel("бит/байт (кодер)", fontsize=9)
-ax2.set_ylim(2.2, 7.6)
-ax2.tick_params(labelsize=8)
-ax.tick_params(labelsize=8)
-
-i64 = int(round(64 / step))
-ax.annotate(f"шаг 64: сеть {W[i64, 0]:.2f}", xy=(64, 0.9), xytext=(150, 0.97),
-            fontsize=8, color=INK,
-            arrowprops=dict(arrowstyle="-", lw=0.8, color=INK))
-ax.annotate(f"конец: сеть {W[-1, 0]:.2f}", xy=(x[-1] - 12, 0.75), xytext=(650, 0.62),
-            fontsize=8, color=INK,
-            arrowprops=dict(arrowstyle="-", lw=0.8, color=INK))
 fig.savefig(OUT / "switch.png")
 plt.close(fig)
 
