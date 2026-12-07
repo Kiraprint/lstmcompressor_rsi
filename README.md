@@ -63,13 +63,28 @@ uv run --python .venv python -m codec.cli --config config.json --input data/enwi
 
 ```
 ArithmeticCoder.py   арифметический кодер (Nayuki, без изменений)
-codec/__init__.py    весь кодек: конфигурация, модели, эксперты, цикл кодирования
+codec/__init__.py    весь кодек: конфигурация, LSTM, эксперты-таблицы, цикл кодирования
 codec/cli.py         точка входа: python -m codec.cli
 config.json          итоговая конфигурация
 run.sh               запуск одной командой
 data/enwik5          файл из задания
+notebook.py          разбор решения в marimo (запуск, кривая, формулы)
+bench_baseline/      неизменённый кодек из задания, для отсчёта времени
+figs/                графики для отчёта
+make_figs.py  make_report.py  make_slides.py  make_scheme.py
+                     сборка графиков, отчёта и презентации
 report.pdf           отчёт (5 страниц)
 slides.pdf           презентация (4 слайда)
+```
+
+Ноутбук: `.venv/bin/python -m marimo edit notebook.py`.
+
+Пересобрать отчёт и презентацию:
+
+```bash
+.venv/bin/python make_figs.py && .venv/bin/python make_report.py
+.venv/bin/python make_scheme.py && .venv/bin/python make_slides.py \
+  && typst compile slides.typ slides.pdf
 ```
 
 Формат потока `NSCC1` самодостаточен: длина файла, 256-битная маска алфавита,
