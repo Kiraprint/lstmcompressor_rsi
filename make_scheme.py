@@ -142,86 +142,86 @@ def arrow(ax, x1, y1, x2, y2, color=GREY, style="-|>", rad=0.0, lw=1.1, ls="-"):
                                  connectionstyle=f"arc3,rad={rad}"))
 
 
-# ---------------------------------------------------------------- pipeline ----
-fig, ax = plt.subplots(figsize=(5.6, 4.5))
+# -------------------------------------------------------------- structure ----
+fig, ax = plt.subplots(figsize=(5.6, 4.8))
 ax.set_xlim(0, 5.6)
-ax.set_ylim(0, 5.6)
+ax.set_ylim(0, 4.8)
 ax.axis("off")
 
-box(ax, 0.25, 4.55, 2.4, 0.85, "файл 100 000 Б\n→ 128 потоков", "#eef3f8", INK)
-box(ax, 3.0, 4.55, 2.35, 0.85, "LSTM, hidden 768", "#e6f0f7", NEU, weight="bold")
-box(ax, 3.0, 3.35, 2.35, 0.85, "$p_{nn}(x_t \\,|\\, x_{<t})$", "#e6f0f7", NEU)
-box(ax, 3.0, 2.15, 2.35, 0.85, "order-1…6, LZP\n$p_e(x_t)$", "#fbeee6", STAT)
-box(ax, 0.25, 2.55, 2.35, 1.05, "байесовское\nпереключение", "#eaf5ee", MIX,
-    size=10, weight="bold")
-box(ax, 0.25, 1.35, 2.35, 0.8, "арифм. кодер", "#eef3f8", INK)
-box(ax, 0.25, 0.25, 2.35, 0.75, "биты", "#f2f2f2", GREY)
+box(ax, 0.20, 4.05, 1.55, 0.50, "файл\n100 000 Б", "#eef3f8", INK, size=9)
+box(ax, 3.05, 4.05, 2.35, 0.50, "256 непрерывных кусков\nпо 391 Б", "#eef3f8", INK, size=9)
+arrow(ax, 1.78, 4.30, 3.03, 4.30)
 
-arrow(ax, 2.65, 4.97, 3.0, 4.97)
-arrow(ax, 4.17, 4.55, 4.17, 4.2)
-arrow(ax, 4.17, 3.35, 4.17, 3.0)
-arrow(ax, 3.0, 3.78, 2.6, 3.35, color=MIX, lw=1.3)
-arrow(ax, 3.0, 2.57, 2.6, 2.85, color=MIX, lw=1.3)
-arrow(ax, 1.42, 2.55, 1.42, 2.15)
-arrow(ax, 1.42, 1.35, 1.42, 1.0)
-arrow(ax, 0.05, 0.62, -0.35, 0.62, color="#9a6b2f")
-ax.annotate("", xy=(4.17, 4.0), xytext=(5.35, 0.62),
-            arrowprops=dict(arrowstyle="-", color="#9a6b2f", lw=1.0,
-                            connectionstyle="arc3,rad=-0.28"))
-ax.text(5.15, 2.05, "шаг SGD\nна символ", fontsize=8, color="#9a6b2f",
-        rotation=-90, va="center", ha="center")
-ax.text(2.62, 2.32, "$p=$\n$\\sum w_e p_e$", fontsize=8.6, color=MIX,
-        ha="center", va="center")
-fig.savefig(OUT / "loop.png")
+box(ax, 0.20, 3.02, 2.30, 0.60, "LSTM, hidden 768\nобщие веса", "#e6f0f7", NEU,
+    size=9.2, weight="bold")
+box(ax, 3.05, 3.02, 2.35, 0.60, "n-граммы 1–6, 8\nобщие таблицы", "#fbeee6", STAT,
+    size=9.2, weight="bold")
+arrow(ax, 4.22, 4.05, 4.22, 3.64)
+
+box(ax, 0.20, 2.02, 5.20, 0.62,
+    "переключение:   $p = sum_e w_e p_e$   — свой $mathbf{w}$ у каждого потока",
+    "#eaf5ee", MIX, size=9.0, weight="bold")
+arrow(ax, 1.35, 3.02, 1.35, 2.66)
+arrow(ax, 4.22, 3.02, 4.22, 2.66)
+
+box(ax, 1.55, 1.22, 2.50, 0.48, "арифметический кодер", "#eef3f8", INK, size=9)
+arrow(ax, 2.80, 2.02, 2.80, 1.72)
+
+box(ax, 1.55, 0.52, 2.50, 0.44, "биты", "#f2f2f2", GREY, size=9)
+arrow(ax, 2.80, 1.22, 2.80, 0.98)
+
+ax.plot([4.05, 5.45, 5.45], [0.74, 0.74, 3.32], color="#9a6b2f", lw=1.0)
+arrow(ax, 5.45, 3.32, 5.28, 3.32, color="#9a6b2f", lw=1.0)
+ax.text(2.80, 0.22, "после каждого символа: шаг SGD, обновление счётчиков, постериор $w$",
+        fontsize=7.5, color="#9a6b2f", ha="center", va="center")
+fig.savefig(OUT / "structure.png")
 plt.close(fig)
 
-# ------------------------------------------------------------------- zoom ----
-fig, ax = plt.subplots(figsize=(5.2, 4.5))
-ax.set_xlim(0, 5.2)
-ax.set_ylim(0, 5.6)
+# ------------------------------------------------------------------- batch ----
+fig, ax = plt.subplots(figsize=(4.6, 4.3))
+ax.set_xlim(0, 4.6)
+ax.set_ylim(0, 4.3)
 ax.axis("off")
 
-rows = [("сеть LSTM", NEU, "#e6f0f7")] + [
-    (f"order-{k}", STAT, "#fbeee6") for k in data.get("orders", (1, 2, 3, 4, 5, 6, 8))]
-y0, h, gap = 5.35, 0.40, 0.09
-for i, (label, edge, face) in enumerate(rows):
-    y = y0 - i * (h + gap)
-    box(ax, 0.05, y, 1.55, h, label, face, edge, size=8.6)
-    ax.text(1.75, y + h / 2, f"$p_{i}$", fontsize=8.6, color=edge, va="center")
-    arrow(ax, 1.98, y + h / 2, 2.35, y + h / 2, color=edge, lw=1.0)
+x0, x1, y0, y1 = 1.35, 3.95, 1.05, 3.40
+nrow, ncol = 9, 7
+ax.add_patch(plt.Rectangle((x0, y0), x1 - x0, y1 - y0, facecolor="white",
+                           edgecolor="0.55", lw=0.8, zorder=1))
+for i in range(1, nrow):
+    y = y0 + i * (y1 - y0) / nrow
+    ax.plot([x0, x1], [y, y], color="0.82", lw=0.6, zorder=2)
+for j in range(1, ncol):
+    x = x0 + j * (x1 - x0) / ncol
+    ax.plot([x, x], [y0, y1], color="0.82", lw=0.6, zorder=2)
 
-ytop = y0 + h
-ybot = y0 - 6 * (h + gap)
-ax.text(0.05, ytop + 0.16, f"{len(rows)} экспертов на каждый поток",
-        fontsize=8.6, color=GREY)
-
-box(ax, 2.38, ybot + 0.5, 1.55, (ytop - ybot) - 1.0, "$\\sum_e w_e p_e$",
-    "#eaf5ee", MIX, size=11, weight="bold")
-ax.text(3.16, ybot + 0.30, f"$\\mathbf{{w}}\\in\\mathbb{{R}}^{len(rows)}$,  "
-        "$\\sum w_e = 1$", fontsize=8.4, color=MIX, ha="center")
-arrow(ax, 3.95, (ytop + ybot) / 2, 4.35, (ytop + ybot) / 2, color=MIX, lw=1.3)
-box(ax, 4.38, (ytop + ybot) / 2 - 0.45, 0.78, 0.9, "$p(x_t)$", "#e6f0f7", INK, size=9)
-
-ax.text(2.6, 1.10, f"свой $\\mathbf{{w}}$ у каждого из {data.get('n_streams', 128)} потоков",
-        fontsize=8.0, color=INK, ha="center", va="center")
-ax.text(2.6, 0.55, "пересчёт на каждом шаге, после символа", fontsize=7.6,
-        color=GREY, ha="center", va="center")
-fig.savefig(OUT / "zoom.png")
+cw = (x1 - x0) / ncol
+ax.add_patch(plt.Rectangle((x0, y0), cw, y1 - y0, facecolor="#eaf5ee",
+                           edgecolor=MIX, lw=1.0, zorder=3))
+ax.text(0.98, (y0 + y1) / 2, "256 потоков", rotation=90, fontsize=8.6,
+        color=INK, ha="center", va="center")
+ax.text((x0 + x1) / 2, 0.78, "391 шаг", fontsize=8.6, color=INK, ha="center", va="center")
+ax.annotate("", xy=((x0 + x1) / 2, y1 + 0.06), xytext=((x0 + x1) / 2, y1 + 0.44),
+            arrowprops=dict(arrowstyle="-|>", lw=1.1, color=NEU))
+ax.text((x0 + x1) / 2, 3.86, "один батч-форвард на столбец", fontsize=8.2,
+        color=NEU, ha="center", va="center")
+ax.text((x0 + x1) / 2, 0.40, "после столбца — шаг SGD, счётчики и постериор $w$",
+        fontsize=7.5, color="#9a6b2f", ha="center", va="center")
+fig.savefig(OUT / "batch.png")
 plt.close(fig)
-
 
 W = np.array(data["w"])
 bpb = np.array(data["bpb"])
 step = data["step"]
 x = np.arange(len(W)) * step
-names = ["сеть", "order-1", "order-2", "order-3", "order-4", "order-6", "LZP"]
-colors = [NEU, "#f0c9a8", "#e5a97c", "#d98a55", "#c0673b", "#8f4a26", "#9aa7b3"]
+names = ["сеть"] + [f"order-{k}" for k in data["orders"]]
+colors = [NEU] + ["#" + c for c in ("f0c9a8", "e5a97c", "d98a55", "c0673b",
+                                   "8f4a26", "9aa7b3", "7c8794", "6a7280")][:len(names) - 1]
 
 fig, ax = plt.subplots(figsize=(7.4, 3.5))
 ax.stackplot(x, W.T, labels=names, colors=colors, edgecolor="white", linewidth=0.4)
 ax.set_xlim(x[0], x[-1])
 ax.set_ylim(0, 1)
-ax.set_xlabel("шаг кодирования (символы, 128 потоков)", fontsize=9)
+ax.set_xlabel(f"шаг кодирования ({data.get('n_streams', 256)} потоков)", fontsize=9)
 ax.set_ylabel("вес эксперта $w_e$", fontsize=9)
 ax.grid(alpha=0.25, axis="y")
 ax.legend(loc="lower center", ncol=7, fontsize=7.6, frameon=False,
@@ -244,4 +244,4 @@ ax.annotate(f"конец: сеть {W[-1, 0]:.2f}", xy=(x[-1] - 12, 0.75), xytex
 fig.savefig(OUT / "switch.png")
 plt.close(fig)
 
-print("schematics -> figs/loop.png, figs/zoom.png, figs/switch.png")
+print("schematics -> figs/structure.png, figs/batch.png, figs/switch.png")
