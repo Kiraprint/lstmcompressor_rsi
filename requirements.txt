@@ -1,5 +1,1 @@
-torch
 numpy<2.4
-marimo
-matplotlib
-pandas
