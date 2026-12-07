@@ -219,27 +219,43 @@ names = ["сеть"] + [f"order-{k}" for k in data["orders"]]
 colors = [NEU] + ["#" + c for c in ("f0c9a8", "e5a97c", "d98a55", "c0673b",
                                    "8f4a26", "9aa7b3", "7c8794", "6a7280")][:len(names) - 1]
 
-fig, ax = plt.subplots(figsize=(6.4, 3.0))
-ax.stackplot(x, W.T, labels=names, colors=colors, edgecolor="white", linewidth=0.4)
+fig = plt.figure(figsize=(8.4, 3.1))
+gs = fig.add_gridspec(1, 2, width_ratios=[3.5, 1.0], wspace=0.06)
+ax = fig.add_subplot(gs[0, 0])
+lax = fig.add_subplot(gs[0, 1])
+lax.axis("off")
+
+ax.stackplot(x, W.T, colors=colors, edgecolor="white", linewidth=0.4)
 ax.set_xlim(x[0], x[-1])
 ax.set_ylim(0, 1)
 ax.set_xlabel(f"шаг кодирования ({data.get('n_streams', 256)} потоков)", fontsize=9)
 ax.set_ylabel("вес $w_e$", fontsize=9)
 ax.grid(alpha=0.25, axis="y")
-# direct labels instead of a legend: at slide size a legend becomes unreadable
+ax.tick_params(labelsize=9)
+
 xmax_f = float(x[-1])
 ax.annotate(f"старт: сеть {W[0, 0]:.2f}", xy=(0, W[0, 0] * 0.94),
-            xytext=(0.16 * xmax_f, 0.93), fontsize=8.6, color=INK,
+            xytext=(0.14 * xmax_f, 0.93), fontsize=8.2, color=INK,
             arrowprops=dict(arrowstyle="->", lw=0.9, color=INK))
-ax.annotate(f"шаг 16: {W[1, 0]:.2f}", xy=(16, W[1, 0]), xytext=(0.30 * xmax_f, 0.45),
-            fontsize=8.6, color="white",
+ax.annotate(f"шаг 16: {W[1, 0]:.2f}", xy=(16, W[1, 0]), xytext=(0.30 * xmax_f, 0.42),
+            fontsize=8.2, color="white",
             arrowprops=dict(arrowstyle="->", lw=0.9, color="white"))
 
-net_end = float(W[-1, 0])
-ax.text(0.88 * float(x[-1]), net_end * 0.45, "сеть",
-        fontsize=11, color="white", weight="bold", ha="center", va="center")
-ax.text(0.88 * float(x[-1]), net_end + (1 - net_end) * 0.55, "n-граммы",
-        fontsize=11, color="white", weight="bold", ha="center", va="center")
+# legend column: experts sorted by their weight at the end of the file
+final_w = W[-1]
+order = sorted(range(len(names)), key=lambda i: -final_w[i])
+lax.text(0.06, 1.02, "вес в конце", fontsize=8.4, color=GREY, va="bottom")
+top, dy = 0.92, 0.108
+for rank, i in enumerate(order):
+    y = top - rank * dy
+    lax.add_patch(plt.Rectangle((0.06, y - 0.035), 0.10, 0.055,
+                                facecolor=colors[i], edgecolor="none",
+                                transform=lax.transAxes, clip_on=False))
+    bold = "bold" if i == 0 else "normal"
+    lax.text(0.22, y - 0.008, names[i], fontsize=8.8, color=INK if i == 0 else "0.25",
+             va="center", transform=lax.transAxes, weight=bold)
+    lax.text(0.99, y - 0.008, f"{final_w[i]:.3f}", fontsize=8.8, color=INK,
+             va="center", ha="right", transform=lax.transAxes, weight=bold)
 
 fig.savefig(OUT / "switch.png")
 plt.close(fig)
