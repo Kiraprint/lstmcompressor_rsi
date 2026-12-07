@@ -159,9 +159,10 @@ class FastExperts:
         self.V = vocab
         self.n = n_streams
         self.orders = [Table(k, vocab) for k in cfg.orders]
+        self.use_moe = bool(getattr(cfg, "moe_arch", ""))
         self.use_lzp = bool(getattr(cfg, "lzp", True))
         self.match = [MatchModel(vocab) for _ in range(n_streams)] if self.use_lzp else []
-        self.E = 1 + len(self.orders) + (1 if self.use_lzp else 0)
+        self.E = 1 + len(self.orders) + (1 if self.use_lzp else 0) + (1 if self.use_moe else 0)
         self.mode = cfg.mix_mode
         self.alpha = float(cfg.switch_alpha)
         self.alpha_start = float(cfg.switch_alpha)
@@ -177,10 +178,17 @@ class FastExperts:
         t = min(max(0, step), max(1, total)) / max(1, total)
         self.alpha = self.alpha_start + (self.alpha_end - self.alpha_start) * t
 
-    def bayes_probs(self, logp_nn: np.ndarray, hists, poss) -> np.ndarray:
+    def bayes_probs(self, logp_nn: np.ndarray, hists, poss,
+                    logp_moe=None) -> np.ndarray:
         pk = self.pk
         np.exp(logp_nn, out=pk[:, 0, :])
-        for e, m in enumerate(self.orders, start=1):
+        base = 2 if self.use_moe else 1
+        if self.use_moe:
+            if logp_moe is None:
+                pk[:, 1, :] = 0.0
+            else:
+                np.exp(logp_moe, out=pk[:, 1, :])
+        for e, m in enumerate(self.orders, start=base):
             _, P = m.probs(hists)
             pk[:, e, :] = P
         # LZP: one row per stream, built from the match model's confidence
@@ -270,6 +278,19 @@ def run(data, cfg: Config, compress: bool, alphabet: Optional[Sequence[int]] = N
     experts = (FastExperts(cfg, V, n) if (cfg.mixer and cfg.fast_mix)
                else Experts(cfg, V, n))
     state = model.init_state(n, device)
+
+    # Second neural expert.  Its mixture weight is Bayesian, so it is NOT trained
+    # through the mixture: both networks receive the full coding loss, which is what a
+    # gradient-gated MoE cannot do with a single step per symbol.
+    moe = moe_opt = moe_state = None
+    if cfg.moe_arch:
+        torch.manual_seed(cfg.seed + 7)
+        _mcfg = cfg.replace(hidden=cfg.moe_hidden,
+                            emb=min(cfg.emb, cfg.moe_hidden), layers=1)
+        moe = nnm.build(cfg.moe_arch, V, _mcfg).to(device)
+        moe_opt = build_optimizer(cfg.replace(optimizer="adam", lr=cfg.moe_lr), moe, [])
+        moe_state = moe.init_state(n, device)
+
     scale = cfg.freq_scale
     uf = _cumfreq(np.full(V, 1.0 / V), scale)
 
@@ -306,10 +327,15 @@ def run(data, cfg: Config, compress: bool, alphabet: Optional[Sequence[int]] = N
         logp_nn = logp_t.detach().cpu().numpy()
         probs_nn = np.exp(logp_nn)
 
+        m_logits = m_new = None
+        logp_moe = None
+        if moe is not None:
+            m_logits, m_new = moe(seq, moe_state)
+            logp_moe = torch.log_softmax(m_logits, dim=1).detach().cpu().numpy()
         if cfg.mixer and cfg.fast_mix:
             experts.set_alpha(step, steps)
             p = experts.bayes_probs(logp_nn, [bytes(h) for h in hists],
-                                    [len(h) for h in hists])
+                                    [len(h) for h in hists], logp_moe)
         elif cfg.mixer:
             L = experts.logp([bytes(h) for h in hists], [len(h) for h in hists])
             L[:, 0] = logp_nn
@@ -383,6 +409,19 @@ def run(data, cfg: Config, compress: bool, alphabet: Optional[Sequence[int]] = N
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.clip)
             opt.step()
+
+        if moe is not None:
+            moe_opt.zero_grad(set_to_none=True)
+            for g in moe_opt.param_groups:
+                g["lr"] = cfg.moe_lr
+            m_sel = torch.log_softmax(m_logits, dim=1).gather(
+                1, sym_t.view(-1, 1)).view(-1)
+            if m.sum() > 0:
+                m_loss = -(m_sel * m).sum()
+                m_loss.backward()
+                torch.nn.utils.clip_grad_norm_(moe.parameters(), cfg.clip)
+                moe_opt.step()
+            moe_state = moe.detach(m_new)
 
         seq = torch.cat([seq[:, 1:], sym_t.view(n, 1)], dim=1).detach()
         state = model.detach(new_state)
