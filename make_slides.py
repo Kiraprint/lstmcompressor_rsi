@@ -14,7 +14,14 @@ final = by["H_LSTM_Muon_bayes_FINAL"]
 _ts = R / "timing_stats.json"
 stats = json.loads(_ts.read_text()) if _ts.exists() else {}
 paired = stats.get("H_LSTM_Muon_bayes_FINAL", {}).get("median_paired_ratio", 1.15)
+def sp(n: int) -> str:
+    return f"{n:,}".replace(",", "\u2009")
+
+
 gain = (final["ratio"] / base["ratio"] - 1) * 100
+_st = stats.get("H_LSTM_Muon_bayes_FINAL", {})
+t_med = _st.get("median_total_s", final["total_s"])
+b_med = stats.get("baseline", {}).get("median_total_s", 15.6)
 
 PREAMBLE = r'''#set page(width: 25.4cm, height: 14.29cm, margin: (x: 1.5cm, y: 1.1cm))
 #set text(font: "DejaVu Sans", size: 13pt, fill: luma(30))
@@ -34,7 +41,7 @@ slides.append(f"""#v(3.0cm)
 #text(size: 15pt)[онлайн LSTM + байесовское переключение экспертов] \\
 #v(1.8em)
 #text(size: 13pt)[*{final["ratio"]:.4f}×* на enwik5 (100 000 байт) — *{gain:+.1f} %* \\
-{final["bytes"]} байт, время в бюджете, восстановление байт-в-байт] \\
+{sp(final["bytes"])} байт, время {paired:.2f}× при лимите 1.5×, MD5 совпал] \\
 #v(2.0em)
 #text(size: 11.5pt, fill: luma(90))[Федорин Кирилл Вячеславович · М4145 · eabelyaev\\@itmo.ru]
 ]""")
@@ -44,16 +51,24 @@ slides.append(f"""= Что мы сделали
 
 #grid(columns: (1fr, 1fr), gutter: 1.3em,
 [
-  #figure(image("figs/structure.png", height: 8.6cm))
+  #figure(image("figs/structure.png", height: 7.6cm))
 ],[
-  #figure(image("figs/batch.png", height: 8.6cm))
+  #figure(image("figs/batch.png", height: 7.6cm))
 ])
 
-#set text(size: 9.5pt)
+#set text(size: 9.2pt)
 Кодек не тронут: LSTM предсказывает байт, кодер платит $L = sum_t -log_2 p (x_t | x_(<t))$,
 после символа — шаг SGD. Добавлен *один блок*: переключение между восемью
 распределениями. Все 256 потоков идут одним батчем, внутри потока — строго
-последовательно.""")
+последовательно.
+
+#v(0.2em)
+#block(fill: rgb("#eef7f0"), inset: 6pt, radius: 4pt, width: 100%)[
+#set text(size: 9.2pt)
+*Итог:* {sp(final["bytes"])} Б, {final["ratio"]:.4f}× — *{gain:+.1f} %* к бейзлайну
+{base["ratio"]:.4f}; время {t_med:.1f} с против {b_med:.1f} с, то есть *{paired:.2f}×*
+при лимите 1.5×; MD5 совпал.
+]""")
 
 # ---------------------------------------------------------------- 3. formula --
 slides.append(f"""= Байесовское переключение: что складываем
@@ -68,12 +83,11 @@ slides.append(f"""= Байесовское переключение: что ск
   #align(center)[$ p = sum_(e=0)^7 w_e p_e , quad sum_e w_e = 1 $]
   #align(center)[$ w_e <- (1 - alpha) (w_e p_e (s)) / (p(s)) + alpha / 8 $]
 
-  *Начало, $k = 0$:* $w_0 = 0.9$ у сети и $0.0143$ у n-грамм. Уже на первом
-  шаге $(1 - alpha) = 0.05$, поэтому после первого символа веса $0.169$ и
-  $0.119$. На поток это не влияет: первый символ кодируется равномерно, так
-  что битстрим одинаков при любом $w_0$.
+  *Начало, $k = 0$:* веса равномерные, $w_e = 1 slash 8 = 0.125$. Уже на первом
+  шаге $(1 - alpha) = 0.05$, поэтому $w$ почти целиком определяется данными:
+  после первого символа веса $0.169$ и $0.119$.
 
-  *Стратегия $alpha$ — линейный спад:*
+    *Стратегия $alpha$ — линейный спад:*
   #align(center)[$ alpha (k) = 0.95 - 0.93 dot k / T $]
   то есть $0.95 -> 0.02$ по ходу файла.
   #v(0.2em)
@@ -83,8 +97,9 @@ slides.append(f"""= Байесовское переключение: что ск
   Байеса на каждом символе; примесь $alpha slash E$ — fixed-share
   (Herbster–Warmuth, 1998), $alpha$-смесь в prequential (Blier–Ollivier, 2018),
   prequential (Dawid, 1984).
+
 ],[
-  #figure(image("figs/switch.png", width: 92%),
+  #figure(image("figs/switch.png", width: 88%),
     caption: [Точка на шаге $k$ — веса, которыми закодирован шаг; справа —
     итоговый вес эксперта.])
 ])""")

@@ -234,8 +234,8 @@ ax.grid(alpha=0.25, axis="y")
 ax.tick_params(labelsize=9)
 
 xmax_f = float(x[-1])
-ax.annotate(f"старт: сеть {W[0, 0]:.2f}", xy=(0, W[0, 0] * 0.94),
-            xytext=(0.14 * xmax_f, 0.93), fontsize=8.2, color=INK,
+ax.annotate(f"старт: {W[0, 0]:.3f} у всех", xy=(0, W[0, 0] * 0.94),
+            xytext=(0.10 * xmax_f, 0.93), fontsize=8.2, color=INK,
             arrowprops=dict(arrowstyle="->", lw=0.9, color=INK))
 ax.annotate(f"шаг 16: {W[1, 0]:.2f}", xy=(16, W[1, 0]), xytext=(0.30 * xmax_f, 0.42),
             fontsize=8.2, color="white",

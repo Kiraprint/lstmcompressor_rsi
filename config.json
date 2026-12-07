@@ -23,7 +23,7 @@
   "count_prior": 0.0,
   "switch_alpha": 0.95,
   "switch_alpha_end": 0.02,
-  "bayes_init_nn": 0.9,
+  "bayes_init_nn": 0.125,
   "fast_mix": true,
   "orders": [
     1,
