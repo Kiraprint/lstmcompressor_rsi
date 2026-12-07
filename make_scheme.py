@@ -174,7 +174,7 @@ arrow(ax, 2.80, 1.22, 2.80, 0.98)
 
 ax.plot([4.05, 5.45, 5.45], [0.74, 0.74, 3.32], color="#9a6b2f", lw=1.0)
 arrow(ax, 5.45, 3.32, 5.28, 3.32, color="#9a6b2f", lw=1.0)
-ax.text(2.80, 0.22, "после каждого символа: шаг SGD, обновление счётчиков, постериор $w$",
+ax.text(2.80, 0.22, "после каждого символа: шаг SGD, счётчики и пересчёт весов $w$ по Байесу",
         fontsize=7.5, color="#9a6b2f", ha="center", va="center")
 fig.savefig(OUT / "structure.png")
 plt.close(fig)
@@ -206,7 +206,7 @@ ax.annotate("", xy=((x0 + x1) / 2, y1 + 0.06), xytext=((x0 + x1) / 2, y1 + 0.44)
             arrowprops=dict(arrowstyle="-|>", lw=1.1, color=NEU))
 ax.text((x0 + x1) / 2, 3.86, "один батч-форвард на столбец", fontsize=8.2,
         color=NEU, ha="center", va="center")
-ax.text((x0 + x1) / 2, 0.40, "после столбца — шаг SGD, счётчики и постериор $w$",
+ax.text((x0 + x1) / 2, 0.40, "после столбца: SGD, счётчики, пересчёт $w$",
         fontsize=7.5, color="#9a6b2f", ha="center", va="center")
 fig.savefig(OUT / "batch.png")
 plt.close(fig)
@@ -234,9 +234,6 @@ ax.grid(alpha=0.25, axis="y")
 ax.tick_params(labelsize=9)
 
 xmax_f = float(x[-1])
-ax.annotate(f"старт: {W[0, 0]:.3f} у всех", xy=(0, W[0, 0] * 0.94),
-            xytext=(0.10 * xmax_f, 0.93), fontsize=8.2, color=INK,
-            arrowprops=dict(arrowstyle="->", lw=0.9, color=INK))
 ax.annotate(f"шаг 16: {W[1, 0]:.2f}", xy=(16, W[1, 0]), xytext=(0.30 * xmax_f, 0.42),
             fontsize=8.2, color="white",
             arrowprops=dict(arrowstyle="->", lw=0.9, color="white"))
