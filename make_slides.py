@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Собирает PDF-презентацию (16:9, русский): 7 слайдов, только суть."""
+"""Презентация (16:9, русский): титул, схема, формула переключения."""
 from __future__ import annotations
 
 import json
@@ -10,184 +10,121 @@ res = json.loads((R / "final_results.json").read_text())
 by = {r["name"]: r for r in res}
 base = by["baseline_reference"]
 final = by["H_LSTM_Muon_bayes_FINAL"]
-geom = by["E_LSTM_Muon_n80_s32_cosine_geom"]
-N = 100000
 
 _ts = R / "timing_stats.json"
-tstats = json.loads(_ts.read_text()) if _ts.exists() else {}
-b_med = tstats.get("baseline", {}).get("median_total_s", base["total_s"])
-budget = tstats.get("_meta", {}).get("budget_50pct_s", b_med * 1.5)
-
+stats = json.loads(_ts.read_text()) if _ts.exists() else {}
+paired = stats.get("H_LSTM_Muon_bayes_FINAL", {}).get("median_paired_ratio", 1.15)
 gain = (final["ratio"] / base["ratio"] - 1) * 100
-target_ratio = base["ratio"] * 1.1
-target_bytes = int(N / target_ratio)
-_final_stats = tstats.get("H_LSTM_Muon_bayes_FINAL", {})
-f_med = _final_stats.get("median_total_s", final["total_s"])
-paired = _final_stats.get("median_paired_ratio")
-over = (f_med / b_med - 1) * 100
 
-PREAMBLE = r'''#set page(width: 25.4cm, height: 14.29cm, margin: (x: 1.6cm, y: 1.2cm))
+PREAMBLE = r'''#set page(width: 25.4cm, height: 14.29cm, margin: (x: 1.5cm, y: 1.1cm))
 #set text(font: "DejaVu Sans", size: 13pt, fill: luma(30))
-#set par(justify: true, leading: 1.25em)
-#set heading(numbering: none)
-#show heading.where(level: 1): it => block(below: 0.9em)[
-  #text(size: 21pt, weight: "bold", fill: rgb("#1a3a5c"))[#it.body]
+#set par(justify: true, leading: 1.22em)
+#show heading.where(level: 1): it => block(below: 0.7em)[
+  #text(size: 20pt, weight: "bold", fill: rgb("#1a3a5c"))[#it.body]
 ]
-#set math.equation(numbering: none)
 '''
-
-
-def sp(n: int) -> str:
-    """Thousands separated by a thin space, Russian style."""
-    return f"{n:,}".replace(",", "\u2009")
-
-
-def table(head, rows):
-    cell = ",\n  ".join(", ".join(f"[{c}]" for c in r) for r in [head] + rows)
-    return f"#table(columns: {len(head)}, inset: 5pt, stroke: 0.4pt + luma(190),\n  {cell},\n)"
-
 
 slides = []
 
-# ---- 1. title ---------------------------------------------------------------
-slides.append(f"""#v(2.6cm)
+# ------------------------------------------------------------------ 1. title --
+slides.append(f"""#v(3.0cm)
 #align(center)[
-#text(size: 27pt, weight: "bold", fill: rgb("#1a3a5c"))[Нейросжатие текста] \\
-#v(0.5em)
-#text(size: 15pt)[онлайн LSTM + Muon + байесовское переключение экспертов] \\
-#v(1.6em)
-#text(size: 13pt)[*{final["ratio"]:.4f}×* на enwik5 (100 000 байт) — *{gain:+.1f} %* к базовому кодеку, \\
-{sp(final["bytes"])} байт, восстановление байт-в-байт] \\
+#text(size: 28pt, weight: "bold", fill: rgb("#1a3a5c"))[Нейросжатие текста] \\
+#v(0.6em)
+#text(size: 15pt)[онлайн LSTM + байесовское переключение экспертов] \\
 #v(1.8em)
+#text(size: 13pt)[*{final["ratio"]:.4f}×* на enwik5 (100 000 байт) — *{gain:+.1f} %* \\
+{final["bytes"]} байт, время в бюджете, восстановление байт-в-байт] \\
+#v(2.0em)
 #text(size: 11.5pt, fill: luma(90))[Федорин Кирилл Вячеславович · М4145 · eabelyaev\\@itmo.ru]
 ]""")
 
-# ---- 2. task ---------------------------------------------------------------
-slides.append(f"""= Задача
-
-Базовый кодек: байтовый LSTM предсказывает следующий символ, адаптивный
-арифметический кодер платит за него $-log_2 p$ бит, затем *один шаг SGD* на этом
-же символе. Декодер повторяет ту же траекторию обучения по уже декодированным
-байтам, поэтому *веса в поток не передаются*.
-
-Требуется улучшить коэффициент сжатия на 10 % при росте времени не более 50 %.
-
-#v(0.6em)
-{table(["", "Исходный, Б", "Сжатый, Б", "Коэффициент", "Время"], [
-    ["Базовый (main.py, RTX 5090)", "100 000", "33 276", f"{base['ratio']:.3f}", f"{b_med:.1f} с"],
-    ["*Наш кодек*", "100 000", f"*{sp(final['bytes'])}*", f"*{final['ratio']:.4f}*",
-     f"*{f_med:.1f} с ({paired:.2f}×)*"],
-    ["Цель (+10 %)", "100 000", sp(target_bytes), f"{target_ratio:.3f}", "≤ 1.5× базового"],
-])}
-
-#v(0.5em)
-Оба условия выполнены: {sp(final['bytes'])} < {sp(target_bytes)} Б и *{paired:.2f}×* < 1.5×.
-Секунды на этом хосте гуляют вдвое, поэтому меряется парное отношение.""")
-
-# ---- 3. what decides the size ---------------------------------------------
+# -------------------------------------------------------------- 2. structure --
 slides.append(f"""= Что мы сделали
 
-#grid(columns: (1fr, 1fr), gutter: 1.4em,
+#grid(columns: (1fr, 1fr), gutter: 1.3em,
 [
-  #figure(image("figs/structure.png", height: 8.2cm))
+  #figure(image("figs/structure.png", height: 8.6cm))
 ],[
-  #figure(image("figs/batch.png", height: 8.2cm))
+  #figure(image("figs/batch.png", height: 8.6cm))
 ])
 
 #set text(size: 9.5pt)
-Кодек не тронут: LSTM предсказывает байт, кодер платит $L$, после символа — шаг SGD.
-Добавлен *один блок* — переключение между восемью распределениями: сеть плюс
-n-граммы порядков 1, 2, 3, 4, 5, 6, 8. Все 256 потоков идут одним батчем,
-внутри потока — строго последовательно.
-""")
+Кодек не тронут: LSTM предсказывает байт, кодер платит $L = sum_t -log_2 p (x_t | x_(<t))$,
+после символа — шаг SGD. Добавлен *один блок*: переключение между восемью
+распределениями. Все 256 потоков идут одним батчем, внутри потока — строго
+последовательно.""")
 
-# ---- 4. the switching mechanism --------------------------------------------
-slides.append(f"""= Механизм: байесовское переключение
+# ---------------------------------------------------------------- 3. formula --
+slides.append(f"""= Байесовское переключение: что складываем
 
-#grid(columns: (1.15fr, 1fr), gutter: 1.2em,
+#grid(columns: (1.02fr, 1fr), gutter: 1.5em,
 [
-  #figure(image("figs/switch.png", width: 100%))
-],[
-  #set text(size: 10.5pt)
-  *Было:* $ log p = sum_e a_e log p_e $ (геометрическая смесь).
+  #set text(size: 11pt)
+  Каждый эксперт даёт своё распределение на алфавите файла (155 символов):
 
-  #v(0.4em)
-  *Стало:* $ p = sum_e w_e p_e $ — линейно по вероятностям, веса байесовские:
+  #align(center)[$ p_e = p_e (x_t | x_(<t)) , quad e = 0 ... 7 $]
 
   #v(0.2em)
-  $ w_e <- (1-alpha) (w_e p_e (s)) / (p(s)) + alpha / E $
+  Смесь и её вес в ней:
 
-  #v(0.4em)
-  Примесь $alpha: 0.95 -> 0.02$: сначала почти полностью доверяем данным,
-  к концу — эксплуатация.
+  #align(center)[$ p = sum_(e=0)^7 w_e p_e , quad w_e >= 0 , quad sum_e w_e = 1 $]
 
-  #v(0.4em)
-  При $alpha = 0.95$ начальным весам почти не верят: сеть стартует
-  с *0.17*, к шагу 64 у неё *0.14* — платят n-граммы; в конце *0.42*.
-])
-""")
+  #v(0.2em)
+  Обновление после того, как символ $s = x_t$ закодирован:
 
-# ---- 5. result -------------------------------------------------------------
-slides.append(f"""= Результат
+  #align(center)[$ w_e <- (1 - alpha) (w_e p_e (s)) / (p(s)) + alpha / 8 $]
 
-#v(0.2em)
-#grid(columns: (1fr, 1fr), gutter: 1.2em,
-[
-  {table(["Вариант", "Байт", "Коэфф.", "Enc+Dec, с"], [
-    ["Базовый (эталон)", "33 276", f"{base['ratio']:.4f}", f"{b_med:.1f}"],
-    ["LSTM + Muon, геометрическая смесь", sp(geom["bytes"]), f"{geom['ratio']:.4f}", "36.1"],
-    ["*LSTM + Muon + байес. переключение*", f"*{sp(final['bytes'])}*", f"*{final['ratio']:.4f}*", f"*{f_med:.1f}*"],
-    ["Цель (+10 %)", sp(target_bytes), f"{target_ratio:.3f}", "≤ 1.5×"],
-  ])}
+  #v(0.2em)
+  #align(center)[$ alpha (k) = alpha_0 + (alpha_1 - alpha_0) k slash T $]
 ],[
-  #figure(image("figs/pareto.png", height: 6.6cm))
-])
-#v(0.2em)
-#block(fill: rgb("#eef7f0"), inset: 8pt, radius: 5pt, width: 100%)[
-#set text(size: 10.5pt)
-*{gain:+.1f} %* к базовому; MD5 совпадает. Веса не передаются: 73 байта в потоке.
-]""")
+  #set text(size: 8.8pt)
+  *$p_e$ — восемь экспертов.* $p_0$ — LSTM, $p_1 ... p_7$ — байтовые n-граммы
+  порядков 1, 2, 3, 4, 5, 6, 8. Каждый даёт распределение на 155 символах.
+  Таблицы n-грамм и веса сети общие на все потоки, $w$ — свой у каждого.
 
-# ---- 6. negative results ---------------------------------------------------
-slides.append(f"""= Что перепробовано и не сработало
+  #v(0.4em)
+  *Почему байесовский.* $w_e p_e (s)$ — правдоподобие символа, деление на
+  $p(s)$ нормирует. Без примеси это формула Байеса на каждом символе:
+  $w$ — постериор, а не обучаемый параметр.
 
-Отрицательные результаты измерены, а не предположены:
+  #v(0.4em)
+  *Откуда.* Постериор плюс равномерная примесь — это fixed-share
+  (Herbster–Warmuth, 1998): так можно вернуться к проигравшему эксперту.
+  Та же $alpha$-смесь — в prequential-кодировании (Blier–Ollivier, 2018);
+  сам prequential-код — (Dawid, 1984).
 
-- *Битовый context mixing поверх сети* (8 бит на байт, смесь $p = (1-lambda)p_"nn" + lambda p_"cm"$):
-  30 502 Б при $lambda = 0.45$, но 64 с на кодирование и рассинхронизация декодера.
-- *SSE/APM* (калибровка $p$ по бакетам): потолок ~41 байт — не тот рычаг.
-- *LZP-эксперт*: точен на 68 % при заявленной уверенности 0.55-0.97; вес падает
-  до пола, отключён без потери размера.
-- *Второй предсказатель* (EMA состояния, связанные веса, малый GRU как эксперт):
-  при ~780 шагах градиента новые параметры не успевают обучиться.
-- *Линейное внимание GLA/GDN-2*: 2.84 против 2.55 бит/байт, GDN-2 ещё и в 12× медленнее.
-- *Transformer, Mamba-подобная SSM, свёртки*: нет переносимого межоконного состояния.
-- *BPE-предобработка*: таблица слияний 2–8 КБ съедает весь выигрыш.
-- *Дополнительные шаги градиента на символ*: хуже (32 297 против 31 978 Б).
+  #v(0.4em)
+  *$alpha$ не учится градиентом.* Это расписание, заданное руками и одинаковое
+  у кодера и декодера: $0.95 -> 0.02$. Большая $alpha$ в начале стирает
+  начальные веса, малая в конце держит их стабильными.
+])""")
 
-#v(0.4em)
-Общий вывод: на 100 КБ выигрывает не «более мощная модель», а *более быстрое
-извлечение статистики* из уже декодированного префикса.""")
+# ----------------------------------------------------------- 4. reproduction --
+slides.append(f"""= Запуск
 
-# ---- 7. reproduction -------------------------------------------------------
-slides.append(f"""= Воспроизведение
+Исходный код и инструкция: #link("https://github.com/Kiraprint/lstmcompressor_rsi")[github.com/Kiraprint/lstmcompressor_rsi]
 
+#v(0.3em)
+#block(fill: rgb("#f2f5f8"), inset: 10pt, radius: 5pt, width: 100%)[
+#set text(size: 9.5pt)
 ```bash
 uv venv --python 3.12 .venv
 uv pip install --python .venv torch --index-url https://download.pytorch.org/whl/cu128
 uv pip install --python .venv -r requirements.txt
 uv run --python .venv python -m codec.cli --config config.json --input data/enwik5
 ```
+]
 
-#v(0.4em)
-#table(columns: (1fr, 2fr), inset: 6pt, stroke: 0.4pt + luma(190),
-  [Итоговая конфигурация], [LSTM, 256 потоков, окно 13, hidden 768, \\ Muon (масштаб 4), cosine 5e-3 -> 1e-4, \\ n-граммы 1..6, 8 с байесовским переключением],
-  [Репозиторий], [https://github.com/Kiraprint/lstmcompressor_rsi],
-  [Ноутбук], [`notebook.py` — формулы, код, абляции, графики],
-)
+#v(0.2em)
+#set text(size: 10pt)
+Одной командой: `bash run.sh` — создаёт окружение, кодирует, декодирует и сверяет
+MD5. Итоговая конфигурация: LSTM 768, 256 потоков, окно 13, Muon (масштаб 4),
+cosine $5e-3 -> 1e-4$, n-граммы 1–6 и 8, байесовское переключение
+$alpha: 0.95 -> 0.02$. Без GPU кодек работает на CPU, но примерно в 20 раз медленнее.
 
-#v(0.6em)
-#align(center)[#text(size: 13pt)[*{final["ratio"]:.4f}× · {sp(final["bytes"])} Б · {gain:+.1f} % · MD5 совпал*]]""")
+#v(0.5em)
+#align(center)[#text(size: 13pt)[*{final["ratio"]:.4f}× · {final["bytes"]} Б · {gain:+.1f} % · MD5 совпал*]]""")
 
 doc = PREAMBLE + "\n\n#pagebreak()\n".join(slides) + "\n"
 (R / "slides.typ").write_text(doc, encoding="utf-8")
